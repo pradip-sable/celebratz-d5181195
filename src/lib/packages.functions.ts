@@ -24,6 +24,23 @@ const COMPONENT_SELECT = `
   )
 `;
 
+type PublicVendorRow = { id: string | null; business_name: string | null; about: string | null };
+type PublicVendor = { id: string; business_name: string; about: string | null };
+
+function toPublicVendor(row: PublicVendorRow | null | undefined): PublicVendor | null {
+  if (row?.id == null || row.business_name == null) return null;
+  return { id: row.id, business_name: row.business_name, about: row.about };
+}
+
+function mapPublicVendors(rows: PublicVendorRow[] | null | undefined) {
+  const vendors = new Map<string, PublicVendor>();
+  for (const row of rows ?? []) {
+    const vendor = toPublicVendor(row);
+    if (vendor) vendors.set(vendor.id, vendor);
+  }
+  return vendors;
+}
+
 /** Public: all live packages with their live components. */
 export const listPackages = createServerFn({ method: "GET" }).handler(async () => {
   const supabase = publicClient();
@@ -31,20 +48,35 @@ export const listPackages = createServerFn({ method: "GET" }).handler(async () =
     .from("packages")
     .select(
       `id, name, slug, description, cover_image, discount_type, discount_value, created_at,
-       vendor:vendors(id, business_name),
+       vendor_id,
        package_listings(${COMPONENT_SELECT})`,
     )
     .eq("status", "live")
     .order("created_at", { ascending: false });
   if (error) throw error;
 
+  const vendorIds = [...new Set((data ?? []).map((pkg) => pkg.vendor_id))];
+  let vendorsById = new Map<string, PublicVendor>();
+  if (vendorIds.length > 0) {
+    const { data: vendorRows, error: vendorError } = await supabase
+      .from("vendors_public")
+      .select("id, business_name, about")
+      .in("id", vendorIds);
+    if (vendorError) throw vendorError;
+    vendorsById = mapPublicVendors(vendorRows);
+  }
+
   return (data ?? [])
-    .map((pkg) => ({
-      ...pkg,
-      components: (pkg.package_listings ?? [])
-        .map((pl: any) => pl.listing)
-        .filter((l: any) => l && l.status === "live"),
-    }))
+    .map((pkg) => {
+      const { vendor_id: vendorId, ...packageData } = pkg;
+      return {
+        ...packageData,
+        vendor: vendorsById.get(vendorId) ?? null,
+        components: (pkg.package_listings ?? [])
+          .map((pl: any) => pl.listing)
+          .filter((l: any) => l && l.status === "live"),
+      };
+    })
     .filter((pkg) => pkg.components.length >= 2);
 });
 
@@ -56,14 +88,21 @@ export const getPackageBySlug = createServerFn({ method: "GET" })
     const { data: pkg, error } = await supabase
       .from("packages")
       .select(
-        `id, name, slug, description, cover_image, discount_type, discount_value, created_at,
-         vendor:vendors(id, business_name, about),
+        `id, name, slug, description, cover_image, discount_type, discount_value, created_at, vendor_id,
          package_listings(${COMPONENT_SELECT})`,
       )
       .eq("slug", data.slug)
       .eq("status", "live")
       .single();
     if (error) throw error;
+
+    const { vendor_id: vendorId, ...packageData } = pkg;
+    const { data: vendorRow, error: vendorError } = await supabase
+      .from("vendors_public")
+      .select("id, business_name, about")
+      .eq("id", vendorId)
+      .maybeSingle();
+    if (vendorError) throw vendorError;
 
     const components = (pkg.package_listings ?? [])
       .map((pl: any) => pl.listing)
@@ -88,7 +127,7 @@ export const getPackageBySlug = createServerFn({ method: "GET" })
       });
     }
 
-    return { pkg, components, componentAvailability };
+    return { pkg: { ...packageData, vendor: toPublicVendor(vendorRow) }, components, componentAvailability };
   });
 
 /** Public: live packages that contain a given listing (cross-sell block). */
@@ -108,20 +147,35 @@ export const getPackagesForListing = createServerFn({ method: "GET" })
     const { data: packages, error: pkgError } = await supabase
       .from("packages")
       .select(
-        `id, name, slug, description, cover_image, discount_type, discount_value,
+        `id, name, slug, description, cover_image, discount_type, discount_value, vendor_id,
          package_listings(${COMPONENT_SELECT})`,
       )
       .in("id", ids)
       .eq("status", "live");
     if (pkgError) throw pkgError;
 
+    const vendorIds = [...new Set((packages ?? []).map((pkg) => pkg.vendor_id))];
+    let vendorsById = new Map<string, PublicVendor>();
+    if (vendorIds.length > 0) {
+      const { data: vendorRows, error: vendorError } = await supabase
+        .from("vendors_public")
+        .select("id, business_name, about")
+        .in("id", vendorIds);
+      if (vendorError) throw vendorError;
+      vendorsById = mapPublicVendors(vendorRows);
+    }
+
     return (packages ?? [])
-      .map((pkg) => ({
-        ...pkg,
-        components: (pkg.package_listings ?? [])
-          .map((pl: any) => pl.listing)
-          .filter((l: any) => l && l.status === "live"),
-      }))
+      .map((pkg) => {
+        const { vendor_id: vendorId, ...packageData } = pkg;
+        return {
+          ...packageData,
+          vendor: vendorsById.get(vendorId) ?? null,
+          components: (pkg.package_listings ?? [])
+            .map((pl: any) => pl.listing)
+            .filter((l: any) => l && l.status === "live"),
+        };
+      })
       .filter((pkg) => pkg.components.length >= 2);
   });
 

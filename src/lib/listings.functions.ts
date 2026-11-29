@@ -139,7 +139,6 @@ export const getListingBySlug = createServerFn({ method: "GET" })
         *,
         categories(name, slug),
         areas(name, slug),
-        vendors(id, business_name, about),
         listing_attributes(field_key, value),
         listing_media(storage_path, type, position, alt_text),
         listing_tiers(id, name, description, price, features, sort_order, is_active),
@@ -151,6 +150,22 @@ export const getListingBySlug = createServerFn({ method: "GET" })
       .single();
 
     if (error) throw error;
+
+    const { data: vendorRecord, error: vendorError } = await supabase
+      .from("vendors_public")
+      .select("id, business_name, about")
+      .eq("id", listing.vendor_id)
+      .maybeSingle();
+    if (vendorError) throw vendorError;
+
+    const vendor =
+      vendorRecord?.id != null && vendorRecord.business_name != null
+        ? {
+            id: vendorRecord.id,
+            business_name: vendorRecord.business_name,
+            about: vendorRecord.about,
+          }
+        : null;
 
     const { data: availability, error: availError } = await supabase
       .from("availability")
@@ -191,12 +206,7 @@ export const getListingBySlug = createServerFn({ method: "GET" })
     return {
       listing: {
         ...listing,
-        // Keep the legacy response type for existing UI reads, without selecting
-        // or returning either private contact value.
-        vendors: listing.vendors as typeof listing.vendors & {
-          contact_phone?: string | null;
-          contact_email?: string | null;
-        },
+        vendors: vendor,
         effective_price: effectiveListingPrice(listing as never),
       },
       availability: availability ?? [],

@@ -454,6 +454,13 @@ export type Database = {
             referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "listings_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       notifications: {
@@ -581,6 +588,13 @@ export type Database = {
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packages_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors_public"
             referencedColumns: ["id"]
           },
         ]
@@ -748,6 +762,13 @@ export type Database = {
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requests_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors_public"
             referencedColumns: ["id"]
           },
         ]
@@ -969,6 +990,24 @@ export type Database = {
           listing_id: string | null
           status: Database["public"]["Enums"]["listing_status"] | null
           tier_count: number | null
+        }
+        Relationships: []
+      }
+      vendors_public: {
+        Row: {
+          about: string | null
+          business_name: string | null
+          id: string | null
+        }
+        Insert: {
+          about?: string | null
+          business_name?: string | null
+          id?: string | null
+        }
+        Update: {
+          about?: string | null
+          business_name?: string | null
+          id?: string | null
         }
         Relationships: []
       }
