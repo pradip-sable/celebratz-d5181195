@@ -95,9 +95,11 @@ function PackageDetail() {
           )}
 
           <div className="mt-6">
-            <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-              <Gift className="h-4 w-4" /> Package by {pkg.vendor?.business_name}
-            </span>
+            {pkg.vendor?.business_name && (
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+                <Gift className="h-4 w-4" /> Offered exclusively by {pkg.vendor.business_name}
+              </span>
+            )}
             <h1 className="font-serif text-2xl font-semibold md:text-3xl">{pkg.name}</h1>
             {ratings.rating ? (
               <p className="mt-2 flex items-center gap-1 text-sm">

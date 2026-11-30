@@ -320,6 +320,9 @@ function ListingPage() {
               <div>
                 <span className="text-sm font-medium text-primary">{listing.categories?.name}</span>
                 <h1 className="font-serif text-2xl font-semibold md:text-3xl">{listing.title}</h1>
+                {listing.vendors?.business_name && (
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">Managed by <span className="font-bold text-foreground">{listing.vendors.business_name}</span> &bull; Verified Pune Vendor</p>
+                )}
                 <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground flex-wrap">
                   <MapPin className="h-4 w-4 shrink-0" />
                   <span>

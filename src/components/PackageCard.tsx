@@ -11,6 +11,11 @@ export type PackageCardData = {
   cover_image?: string | null;
   discount_type: DiscountType;
   discount_value: number | string | null;
+  vendor?: {
+    id: string;
+    business_name: string;
+    about?: string | null;
+  } | null;
   components: {
     id: string;
     title: string;
@@ -46,6 +51,11 @@ export function PackageCard({ pkg }: { pkg: PackageCardData }) {
         ) : null}
       </div>
       <div className="space-y-1.5 p-4">
+        {pkg.vendor?.business_name && (
+          <div className="flex items-center gap-2 text-xs font-semibold text-accent-dark">
+            <span>{pkg.vendor.business_name}</span>
+          </div>
+        )}
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-serif text-base font-semibold leading-tight">{pkg.name}</h3>
           {ratings.rating ? (
