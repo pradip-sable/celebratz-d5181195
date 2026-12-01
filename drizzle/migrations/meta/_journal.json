@@ -64,6 +64,13 @@
       "when": 1795950211025,
       "tag": "0008_create_vendors_public_view",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796096677322,
+      "tag": "0009_allow_vendor_business_profile_creation",
+      "breakpoints": true
     }
   ]
 }
