@@ -1,5 +1,8 @@
 # Task roadmap
 
+- [x] Add listing rejection reason and category pricing-unit defaults in the next database migration; preserve the current listing moderation guard behavior.
+- [x] Update admin listing moderation and overview results, plus vendor dashboard and edit listing selects.
+- [x] Regenerate database types and verify applied schema, build output, and final file scope.
 - [x] Add the approved-only `vendors_public` view with limited fields and read grants.
 - [x] Switch public listing and package reads to the view without changing response shapes.
 - [x] Regenerate Supabase types and verify the view exists.

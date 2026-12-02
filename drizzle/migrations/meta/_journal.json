@@ -71,6 +71,13 @@
       "when": 1796096677322,
       "tag": "0009_allow_vendor_business_profile_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796226821181,
+      "tag": "0010_add_listing_rejection_reason_and_category_pricing_defaults",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
 
-    const [{ data: vendors }, { data: listings }, { data: requests }, { data: reviews }, { data: packages }] =
+    const [{ data: vendors }, { data: listings }, { data: requests }, { data: reviews }, { data: packages }, { data: categories }] =
       await Promise.all([
         context.supabase
           .from("vendors")
@@ -24,7 +24,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false }),
         context.supabase
           .from("listings")
-          .select("id, title, slug, status, is_featured, price_from, price_unit, created_at, category:categories(name), vendor:vendors(business_name), listing_tiers(id, name, price, is_active)")
+          .select("id, title, slug, status, rejection_reason, is_featured, price_from, price_unit, created_at, category:categories(name), vendor:vendors(business_name), listing_tiers(id, name, price, is_active)")
           .order("created_at", { ascending: false }),
         context.supabase
           .from("requests")
@@ -40,6 +40,10 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .from("packages")
           .select("id, name, slug, status, rejection_reason, discount_type, discount_value, created_at, vendor:vendors(business_name), package_listings(listing:listings(id, title, price_from, price_unit, status, categories(name), listing_tiers(id, name, price, is_active)))")
           .order("created_at", { ascending: false }),
+        context.supabase
+          .from("categories")
+          .select("id, slug, name, description, default_pricing_unit, sort_order, is_active")
+          .order("sort_order", { ascending: true }),
       ]);
 
     return {
@@ -47,6 +51,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       listings: listings ?? [],
       requests: requests ?? [],
       reviews: reviews ?? [],
+      categories: categories ?? [],
       packages: (packages ?? []).map((pkg: any) => ({
         ...pkg,
         components: (pkg.package_listings ?? []).map((pl: any) => pl.listing).filter(Boolean),
@@ -127,6 +132,7 @@ export const setListingStatusAdmin = createServerFn({ method: "POST" })
       .object({
         listingId: z.string().uuid(),
         status: z.enum(["live", "rejected", "pending", "paused", "draft"]),
+        reason: z.string().max(500).optional(),
       })
       .parse(data),
   )
@@ -134,7 +140,10 @@ export const setListingStatusAdmin = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { error } = await context.supabase
       .from("listings")
-      .update({ status: data.status })
+      .update({
+        status: data.status,
+        rejection_reason: data.status === "rejected" ? data.reason ?? null : null,
+      })
       .eq("id", data.listingId);
     if (error) throw error;
     return { ok: true };

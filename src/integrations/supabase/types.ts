@@ -24,6 +24,7 @@ export type Database = {
           sort_order: number
           state: string
         }
+        ComputedFields: never
         Insert: {
           city?: string
           country?: string
@@ -52,6 +53,7 @@ export type Database = {
           state: Database["public"]["Enums"]["availability_state"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           date: string
           id?: string
@@ -86,6 +88,7 @@ export type Database = {
       categories: {
         Row: {
           created_at: string
+          default_pricing_unit: Database["public"]["Enums"]["price_unit"]
           description: string | null
           icon: string | null
           id: string
@@ -94,8 +97,10 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
+          default_pricing_unit?: Database["public"]["Enums"]["price_unit"]
           description?: string | null
           icon?: string | null
           id?: string
@@ -106,6 +111,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_pricing_unit?: Database["public"]["Enums"]["price_unit"]
           description?: string | null
           icon?: string | null
           id?: string
@@ -129,6 +135,7 @@ export type Database = {
           sort_order: number
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -171,6 +178,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
@@ -192,19 +200,20 @@ export type Database = {
           field_key: string
           id: string
           listing_id: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           field_key: string
           id?: string
           listing_id: string
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           field_key?: string
           id?: string
           listing_id?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -229,6 +238,7 @@ export type Database = {
           id: string
           listing_id: string
         }
+        ComputedFields: never
         Insert: {
           event_type_id: string
           id?: string
@@ -273,6 +283,7 @@ export type Database = {
           storage_path: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           alt_text?: string | null
           created_at?: string
@@ -321,6 +332,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -379,6 +391,7 @@ export type Database = {
           price_from: number | null
           price_unit: Database["public"]["Enums"]["price_unit"]
           rating_avg: number | null
+          rejection_reason: string | null
           review_count: number
           slug: string
           status: Database["public"]["Enums"]["listing_status"]
@@ -386,6 +399,7 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           area_id?: string | null
@@ -402,6 +416,7 @@ export type Database = {
           price_from?: number | null
           price_unit?: Database["public"]["Enums"]["price_unit"]
           rating_avg?: number | null
+          rejection_reason?: string | null
           review_count?: number
           slug: string
           status?: Database["public"]["Enums"]["listing_status"]
@@ -425,6 +440,7 @@ export type Database = {
           price_from?: number | null
           price_unit?: Database["public"]["Enums"]["price_unit"]
           rating_avg?: number | null
+          rejection_reason?: string | null
           review_count?: number
           slug?: string
           status?: Database["public"]["Enums"]["listing_status"]
@@ -474,6 +490,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -503,6 +520,7 @@ export type Database = {
           listing_id: string
           package_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -554,6 +572,7 @@ export type Database = {
           updated_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           cover_image?: string | null
           created_at?: string
@@ -611,6 +630,7 @@ export type Database = {
           phone_verified_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["app_role"]
           avatar_url?: string | null
@@ -643,6 +663,7 @@ export type Database = {
           request_id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -688,6 +709,7 @@ export type Database = {
           visit_date: string | null
           visit_time: string | null
         }
+        ComputedFields: never
         Insert: {
           consent_at?: string | null
           created_at?: string
@@ -781,6 +803,7 @@ export type Database = {
           review_id: string
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -818,6 +841,7 @@ export type Database = {
           status: Database["public"]["Enums"]["review_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -873,6 +897,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -904,6 +929,7 @@ export type Database = {
           status: Database["public"]["Enums"]["vendor_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           address?: string | null
@@ -953,6 +979,7 @@ export type Database = {
           id: string
           listing_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -991,6 +1018,7 @@ export type Database = {
           status: Database["public"]["Enums"]["listing_status"] | null
           tier_count: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vendors_public: {
@@ -999,6 +1027,7 @@ export type Database = {
           business_name: string | null
           id: string | null
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           business_name?: string | null
@@ -1028,7 +1057,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_privileged_caller: { Args: never; Returns: boolean }
+      is_privileged_caller: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       replace_listing_media: {
         Args: { _listing_id: string; _media: Json }
         Returns: undefined
