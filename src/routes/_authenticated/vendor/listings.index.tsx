@@ -8,7 +8,7 @@ import { getMyPackages } from "@/lib/packages.functions";
 import { VendorShell } from "@/components/VendorShell";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { formatInr, unitLabel } from "@/lib/pricing";
-import { Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Pause, Play } from "lucide-react";
+import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Pause, Play } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/")({
   component: VendorListingsIndex,
@@ -150,6 +150,16 @@ function VendorListingsIndex() {
                       </p>
                     </div>
                   </div>
+
+                  {/* Rejection notice */}
+                  {listing.status === "rejected" && listing.rejection_reason && (
+                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold">Rejection Reason:</span> {listing.rejection_reason}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Actions Bar */}
                   <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-2.5 items-center justify-between">
