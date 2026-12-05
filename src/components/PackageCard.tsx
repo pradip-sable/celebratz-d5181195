@@ -3,6 +3,27 @@ import { Gift, Star } from "lucide-react";
 import { computePackagePrice, formatInr, rollupRatings, type DiscountType, type TierLike } from "@/lib/pricing";
 import { resolveMediaUrl } from "@/lib/media-url";
 
+export type PackageAvailabilityStatus = "available" | "booked" | "tentative" | "check_with_vendor";
+
+const AVAILABILITY_BADGE: Record<PackageAvailabilityStatus, { label: string; className: string }> = {
+  available: {
+    label: "Available",
+    className: "bg-success-subtle text-success border-success/20",
+  },
+  booked: {
+    label: "Booked",
+    className: "bg-destructive-subtle text-destructive border-destructive/20",
+  },
+  tentative: {
+    label: "Tentative",
+    className: "bg-warning/15 text-warning border-warning/30",
+  },
+  check_with_vendor: {
+    label: "Check with vendor",
+    className: "bg-muted text-muted-foreground border-border",
+  },
+};
+
 export type PackageCardData = {
   id: string;
   name: string;
@@ -11,6 +32,7 @@ export type PackageCardData = {
   cover_image?: string | null;
   discount_type: DiscountType;
   discount_value: number | string | null;
+  event_type_slugs?: string[] | null | undefined;
   vendor?: {
     id: string;
     business_name: string;
@@ -28,11 +50,18 @@ export type PackageCardData = {
   }[];
 };
 
-export function PackageCard({ pkg }: { pkg: PackageCardData }) {
+export function PackageCard({
+  pkg,
+  availabilityStatus,
+}: {
+  pkg: PackageCardData;
+  availabilityStatus?: PackageAvailabilityStatus | null | undefined;
+}) {
   const price = computePackagePrice(pkg.components, pkg.discount_type, pkg.discount_value);
   const ratings = rollupRatings(pkg.components);
   const rawImage = pkg.cover_image ?? pkg.components.find((c) => c.listing_media?.length)?.listing_media?.[0]?.storage_path;
   const image = resolveMediaUrl(rawImage);
+  const badge = availabilityStatus ? AVAILABILITY_BADGE[availabilityStatus] : undefined;
 
   return (
     <Link
@@ -78,6 +107,15 @@ export function PackageCard({ pkg }: { pkg: PackageCardData }) {
           )}
         </p>
         <p className="text-xs text-muted-foreground">Indicative — final price depends on guest count</p>
+        {badge && (
+          <div className="pt-1">
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.className}`}
+            >
+              {badge.label}
+            </span>
+          </div>
+        )}
       </div>
     </Link>
   );
