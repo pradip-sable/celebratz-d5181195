@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { effectiveListingPrice, formatInr } from "@/lib/pricing";
+import { derivePackageAvailability, effectiveListingPrice, formatInr } from "@/lib/pricing";
 import type { Database } from "@/integrations/supabase/types";
 
 
@@ -21,6 +21,18 @@ const COMPONENT_SELECT = `
     areas(name, slug),
     listing_media(storage_path, position),
     listing_tiers(id, name, price, is_active)
+  )
+`;
+
+const COMPONENT_WITH_EVENT_TYPES_SELECT = `
+  listing_id,
+  listing:listings(
+    id, title, slug, status, price_from, price_unit, rating_avg, review_count, availability_updated_at,
+    categories(name, slug),
+    areas(name, slug),
+    listing_media(storage_path, position),
+    listing_tiers(id, name, price, is_active),
+    listing_event_types(event_types(slug))
   )
 `;
 
@@ -49,7 +61,7 @@ export const listPackages = createServerFn({ method: "GET" }).handler(async () =
     .select(
       `id, name, slug, description, cover_image, discount_type, discount_value, created_at,
        vendor_id,
-       package_listings(${COMPONENT_SELECT})`,
+       package_listings(${COMPONENT_WITH_EVENT_TYPES_SELECT})`,
     )
     .eq("status", "live")
     .order("created_at", { ascending: false });
@@ -68,17 +80,110 @@ export const listPackages = createServerFn({ method: "GET" }).handler(async () =
 
   return (data ?? [])
     .map((pkg) => {
-      const { vendor_id: vendorId, ...packageData } = pkg;
+      const { vendor_id: vendorId, package_listings: packageListings, ...packageData } = pkg;
+      const listingsWithEventTypes = (packageListings ?? [])
+        .map((packageListing) => packageListing.listing)
+        .filter((listing) => listing && listing.status === "live");
+      const eventTypeSets = listingsWithEventTypes.map(
+        (listing) =>
+          new Set(
+            (listing.listing_event_types ?? [])
+              .map((relation) => relation.event_types?.slug)
+              .filter((slug): slug is string => typeof slug === "string"),
+          ),
+      );
+      const firstEventTypeSet = eventTypeSets[0];
+      const event_type_slugs = firstEventTypeSet
+        ? [...firstEventTypeSet].filter((slug) => eventTypeSets.every((eventTypeSet) => eventTypeSet.has(slug)))
+        : [];
+      const components = listingsWithEventTypes.map((listing) => {
+        const { listing_event_types: listingEventTypes, ...component } = listing;
+        void listingEventTypes;
+        return component;
+      });
+      const cleanPackageListings = (packageListings ?? []).map((packageListing) => {
+        if (!packageListing.listing) return packageListing;
+        const { listing_event_types: listingEventTypes, ...listing } = packageListing.listing;
+        void listingEventTypes;
+        return { ...packageListing, listing };
+      });
       return {
         ...packageData,
+        package_listings: cleanPackageListings,
         vendor: vendorsById.get(vendorId) ?? null,
-        components: (pkg.package_listings ?? [])
-          .map((pl: any) => pl.listing)
-          .filter((l: any) => l && l.status === "live"),
+        event_type_slugs,
+        components,
       };
     })
     .filter((pkg) => pkg.components.length >= 2);
 });
+
+const packageAvailabilityDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((date) => {
+    const parsedDate = new Date(`${date}T00:00:00.000Z`);
+    return !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+  }, "Date must be a valid YYYY-MM-DD date");
+
+/** Public: availability for every live package on one date, using one batched availability read. */
+export const getPackageAvailabilityForDate = createServerFn({ method: "GET" })
+  .inputValidator((data) => z.object({ date: packageAvailabilityDateSchema }).parse(data))
+  .handler(async ({ data }) => {
+    const supabase = publicClient();
+    const { data: packages, error } = await supabase
+      .from("packages")
+      .select("id, package_listings(listing:listings(id, status, availability_updated_at))")
+      .eq("status", "live");
+    if (error) throw error;
+
+    const packageComponents = (packages ?? []).map((pkg) => ({
+      id: pkg.id,
+      components: (pkg.package_listings ?? []).flatMap((packageListing) =>
+        packageListing.listing?.status === "live" ? [packageListing.listing] : [],
+      ),
+    }));
+    const componentListingIds = [...new Set(packageComponents.flatMap(({ components }) => components.map(({ id }) => id)))];
+    const availabilityByListing = new Map<string, string[]>();
+
+    if (componentListingIds.length > 0) {
+      const { data: availabilityRows, error: availabilityError } = await supabase
+        .from("availability")
+        .select("listing_id, state")
+        .eq("date", data.date)
+        .in("listing_id", componentListingIds);
+      if (availabilityError) throw availabilityError;
+
+      for (const row of availabilityRows ?? []) {
+        const states = availabilityByListing.get(row.listing_id) ?? [];
+        states.push(row.state);
+        availabilityByListing.set(row.listing_id, states);
+      }
+    }
+
+    const statuses: Record<string, "available" | "tentative" | "booked" | "check_with_vendor"> = {};
+    for (const { id, components } of packageComponents) {
+      const derivedStatus = derivePackageAvailability(
+        components.map((component) => {
+          const states = availabilityByListing.get(component.id) ?? [];
+          return {
+            availability_updated_at: component.availability_updated_at,
+            states: {
+              [data.date]: states.includes("booked")
+                ? "booked"
+                : states.length === 0 || states.every((state) => state === "available")
+                  ? "available"
+                  : "tentative",
+            },
+          };
+        }),
+        data.date,
+      );
+      statuses[id] = derivedStatus === "unknown" ? "check_with_vendor" : derivedStatus;
+    }
+
+    return { date: data.date, statuses };
+  });
 
 /** Public: one live package, with per-component availability for the next 60 days. */
 export const getPackageBySlug = createServerFn({ method: "GET" })
