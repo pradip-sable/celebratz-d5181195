@@ -78,6 +78,13 @@
       "when": 1796226821181,
       "tag": "0010_add_listing_rejection_reason_and_category_pricing_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796584532474,
+      "tag": "0011_vendor_listing_package_edit_lock",
+      "breakpoints": true
     }
   ]
 }

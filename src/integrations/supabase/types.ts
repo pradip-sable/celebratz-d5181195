@@ -388,6 +388,7 @@ export type Database = {
           google_maps_url: string | null
           id: string
           is_featured: boolean
+          last_edited_at: string | null
           price_from: number | null
           price_unit: Database["public"]["Enums"]["price_unit"]
           rating_avg: number | null
@@ -413,6 +414,7 @@ export type Database = {
           google_maps_url?: string | null
           id?: string
           is_featured?: boolean
+          last_edited_at?: string | null
           price_from?: number | null
           price_unit?: Database["public"]["Enums"]["price_unit"]
           rating_avg?: number | null
@@ -437,6 +439,7 @@ export type Database = {
           google_maps_url?: string | null
           id?: string
           is_featured?: boolean
+          last_edited_at?: string | null
           price_from?: number | null
           price_unit?: Database["public"]["Enums"]["price_unit"]
           rating_avg?: number | null
@@ -565,6 +568,7 @@ export type Database = {
           discount_type: Database["public"]["Enums"]["discount_type"]
           discount_value: number
           id: string
+          last_edited_at: string | null
           name: string
           rejection_reason: string | null
           slug: string
@@ -580,6 +584,7 @@ export type Database = {
           discount_type?: Database["public"]["Enums"]["discount_type"]
           discount_value?: number
           id?: string
+          last_edited_at?: string | null
           name: string
           rejection_reason?: string | null
           slug: string
@@ -594,6 +599,7 @@ export type Database = {
           discount_type?: Database["public"]["Enums"]["discount_type"]
           discount_value?: number
           id?: string
+          last_edited_at?: string | null
           name?: string
           rejection_reason?: string | null
           slug?: string
@@ -1042,6 +1048,7 @@ export type Database = {
       }
     }
     Functions: {
+      consume_edit_slot: { Args: { _id: string; _kind: string }; Returns: Json }
       get_vendor_contact_for_request: {
         Args: { _request_id: string }
         Returns: {

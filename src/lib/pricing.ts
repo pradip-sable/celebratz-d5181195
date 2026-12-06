@@ -16,6 +16,36 @@ export function formatInr(value: number | null | undefined) {
   return `₹${Number(value).toLocaleString("en-IN")}`;
 }
 
+export function getEditLockStatus(
+  lastEditedAt: string | null | undefined,
+  status?: string,
+): { locked: boolean; nextEditAt: string | null; remainingMs: number; label: string } {
+  const availableNow = {
+    locked: false,
+    nextEditAt: null,
+    remainingMs: 0,
+    label: "Editing available now",
+  };
+  if (status === "rejected" || !lastEditedAt) return availableNow;
+
+  const lastEditedMs = Date.parse(lastEditedAt);
+  if (!Number.isFinite(lastEditedMs)) return availableNow;
+
+  const nextEditMs = lastEditedMs + 24 * 60 * 60 * 1000;
+  const remainingMs = nextEditMs - Date.now();
+  if (remainingMs <= 0) return availableNow;
+
+  const totalMinutes = Math.ceil(remainingMs / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return {
+    locked: true,
+    nextEditAt: new Date(nextEditMs).toISOString(),
+    remainingMs,
+    label: `Next edit available in ${hours}h ${minutes}m`,
+  };
+}
+
 export type TierLike = {
   id?: string;
   name?: string;

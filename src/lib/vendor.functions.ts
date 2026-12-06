@@ -141,7 +141,7 @@ export const getListingForEdit = createServerFn({ method: "GET" })
     const { data: listing, error } = await context.supabase
       .from("listings")
       .select(
-        "id, title, description, category_id, area_id, address, google_maps_url, category_attributes, price_from, price_unit, status, rejection_reason, listing_attributes(field_key, value), listing_event_types(event_type_id), listing_tiers(id, name, description, price, features, sort_order, is_active), listing_media(id, storage_path, type, position, alt_text)",
+        "id, title, description, category_id, area_id, address, google_maps_url, category_attributes, price_from, price_unit, status, rejection_reason, last_edited_at, listing_attributes(field_key, value), listing_event_types(event_type_id), listing_tiers(id, name, description, price, features, sort_order, is_active), listing_media(id, storage_path, type, position, alt_text)",
       )
       .eq("id", data.listingId)
       .single();
@@ -188,6 +188,19 @@ export const updateListing = createServerFn({ method: "POST" })
       .eq("id", data.listingId)
       .single();
     if (existingError) throw existingError;
+
+    const { data: editSlot, error: editSlotError } = await context.supabase.rpc("consume_edit_slot", {
+      _kind: "listing",
+      _id: data.listingId,
+    });
+    if (editSlotError) throw editSlotError;
+    const editSlotState = editSlot as unknown as { allowed?: boolean; next_edit_at?: string | null } | null;
+    if (editSlotState?.allowed !== true) {
+      if (typeof editSlotState?.next_edit_at !== "string") {
+        throw new Error("Unable to determine when the next edit is available");
+      }
+      throw new Error(`EDIT_LOCKED: next edit available at ${new Date(editSlotState.next_edit_at).toISOString()}`);
+    }
 
     const existingTierRows = (existing.listing_tiers ?? []) as any[];
 

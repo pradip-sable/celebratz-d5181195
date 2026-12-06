@@ -299,7 +299,7 @@ export const getMyPackages = createServerFn({ method: "GET" })
       context.supabase
         .from("packages")
         .select(
-          `id, name, slug, description, cover_image, discount_type, discount_value, status, rejection_reason, created_at,
+          `id, name, slug, description, cover_image, discount_type, discount_value, status, rejection_reason, last_edited_at, created_at,
            package_listings(${COMPONENT_SELECT})`,
         )
         .eq("vendor_id", vendor.id)
@@ -449,7 +449,7 @@ export const getPackageForEdit = createServerFn({ method: "GET" })
     const { data: pkg, error } = await context.supabase
       .from("packages")
       .select(
-        "id, name, description, cover_image, discount_type, discount_value, status, package_listings(listing_id)",
+        "id, name, description, cover_image, discount_type, discount_value, status, last_edited_at, package_listings(listing_id)",
       )
       .eq("id", data.packageId)
       .single();
@@ -487,6 +487,19 @@ export const updatePackage = createServerFn({ method: "POST" })
       data.discount_value,
       data.listing_ids,
     );
+
+    const { data: editSlot, error: editSlotError } = await context.supabase.rpc("consume_edit_slot", {
+      _kind: "package",
+      _id: data.packageId,
+    });
+    if (editSlotError) throw editSlotError;
+    const editSlotState = editSlot as unknown as { allowed?: boolean; next_edit_at?: string | null } | null;
+    if (editSlotState?.allowed !== true) {
+      if (typeof editSlotState?.next_edit_at !== "string") {
+        throw new Error("Unable to determine when the next edit is available");
+      }
+      throw new Error(`EDIT_LOCKED: next edit available at ${new Date(editSlotState.next_edit_at).toISOString()}`);
+    }
 
 
 
