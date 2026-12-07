@@ -7,6 +7,6 @@
 - [x] Switch public listing and package reads to the view without changing response shapes.
 - [x] Regenerate Supabase types and verify the view exists.
 - [x] Check access grants, build output, and final file scope; commit the changes.
-- [ ] Add the vendor listing/package 24-hour edit lock and preserve current moderation guard behavior.
-- [ ] Enforce the lock before vendor listing/package writes and expose edit timestamps in requested reads.
-- [ ] Add and test the shared edit-lock status helper, regenerate types, and verify database/build results.
+- [x] Add the vendor listing/package 24-hour edit lock and preserve current moderation guard behavior.
+- [x] Enforce the lock before vendor listing/package writes and expose edit timestamps in requested reads.
+- [x] Add and test the shared edit-lock status helper, regenerate types, and verify database/build results.
