@@ -10,3 +10,5 @@
 - [x] Add the vendor listing/package 24-hour edit lock and preserve current moderation guard behavior.
 - [x] Enforce the lock before vendor listing/package writes and expose edit timestamps in requested reads.
 - [x] Add and test the shared edit-lock status helper, regenerate types, and verify database/build results.
+- [x] Allow the edit-slot function to set its own vendor-protected timestamp while keeping direct vendor timestamp writes blocked.
+- [x] Preserve the lock result and verify authenticated first-save success, second-save `EDIT_LOCKED`, and direct PostgREST timestamp-write protection.

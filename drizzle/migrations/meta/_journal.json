@@ -92,6 +92,13 @@
       "when": 1796701805512,
       "tag": "0012_fix_edit_slot_guard_bypass",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796804057324,
+      "tag": "0013_preserve_edit_slot_update_result",
+      "breakpoints": true
     }
   ]
 }
