@@ -1,18 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getVendorFormOptions, getListingForEdit, updateListing, setListingMedia } from "@/lib/vendor.functions";
+import { getEditLockStatus } from "@/lib/pricing";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { TierEditor, type TierDraft, tiersToPayload } from "@/components/TierEditor";
 import { ListingPhotoUploader, type MediaItem } from "@/components/ListingPhotoUploader";
+import {
+  SubmissionConfirmationModal,
+  buildListingSubmissionDetails,
+  formatEditLockError,
+} from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/$listingId/edit")({
@@ -39,6 +45,7 @@ const PRICE_UNITS = [
 function EditListing() {
   const { listingId } = Route.useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fetchOptions = useServerFn(getVendorFormOptions);
   const fetchListing = useServerFn(getListingForEdit);
   const save = useServerFn(updateListing);
@@ -66,6 +73,7 @@ function EditListing() {
   const [removedPhotoPaths, setRemovedPhotoPaths] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string>("");
+  const [isConfirmationOpen, setIsConfirmationOpen] = useState<boolean>(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -120,6 +128,43 @@ function EditListing() {
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [tiers, hasTiers]);
 
+  const editLock = useMemo(
+    () => getEditLockStatus(listing?.last_edited_at, listing?.status),
+    [listing?.last_edited_at, listing?.status],
+  );
+
+  const confirmationDetails = useMemo(
+    () =>
+      buildListingSubmissionDetails({
+        type: "edit_listing",
+        title: form.title,
+        categoryName: (options?.categories ?? []).find((c: any) => c.id === listing?.category_id)?.name,
+        areaName: (options?.areas ?? []).find((a: any) => a.id === form.area_id)?.name,
+        price: hasTiers ? (lowestTierPrice ?? (Number(form.price_from) || 0)) : Number(form.price_from) || 0,
+        pricingUnit: form.price_unit,
+        tiersCount: tiers.length,
+        photosCount: photos.length,
+        eventTypeNames: (options?.eventTypes ?? [])
+          .filter((et: any) => eventTypeIds.includes(et.id))
+          .map((et: any) => et.name),
+      }),
+    [
+      options?.categories,
+      options?.areas,
+      options?.eventTypes,
+      listing?.category_id,
+      form.area_id,
+      form.title,
+      form.price_from,
+      form.price_unit,
+      eventTypeIds,
+      hasTiers,
+      lowestTierPrice,
+      tiers.length,
+      photos.length,
+    ],
+  );
+
   const mutation = useMutation({
     mutationFn: async () => {
       const gMaps = form.google_maps_url.trim();
@@ -156,10 +201,22 @@ function EditListing() {
       }
     },
     onSuccess: () => {
+      setIsConfirmationOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+      queryClient.invalidateQueries({ queryKey: ["listing-edit", listingId] });
       toast.success("Listing updated");
       navigate({ to: "/vendor" });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update listing"),
+    onError: (e: any) => {
+      setIsConfirmationOpen(false);
+      toast.error(formatEditLockError(e, "Could not update listing"));
+      if (String(e?.message ?? "").includes("EDIT_LOCKED")) {
+        queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+        queryClient.invalidateQueries({ queryKey: ["listing-edit", listingId] });
+      }
+    },
   });
 
   if (isLoading) {
@@ -178,10 +235,33 @@ function EditListing() {
           <p className="mt-1 text-sm text-muted-foreground">Changes go live right away for approved listings.</p>
         </div>
 
+        {editLock.locked && (
+          <div className="p-4 bg-accent-subtle border border-accent/40 rounded-2xl flex items-start gap-3 text-xs text-accent-dark">
+            <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent-dark shrink-0 mt-0.5">
+              <Lock className="w-4 h-4" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-accent-dark">24-Hour Edit Restriction Active</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-accent/20 text-accent-dark">
+                  {editLock.label}
+                </span>
+              </div>
+              <p className="text-[11px] text-accent-dark leading-relaxed">
+                To ensure accurate pricing for active client enquiries, vendors can submit listing &amp; package revisions only once every 24 hours.
+              </p>
+            </div>
+          </div>
+        )}
+
         <form
           className="mt-6 space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
+            if (editLock.locked) {
+              toast.error(`24-hour edit restriction active. ${editLock.label}.`);
+              return;
+            }
             if (photos.length === 0) {
               setPhotoError("Please add at least one photo before saving.");
               toast.error("Please add at least one photo");
@@ -211,7 +291,7 @@ function EditListing() {
               toast.error("Google Maps link must be a valid https:// URL");
               return;
             }
-            mutation.mutate();
+            setIsConfirmationOpen(true);
           }}
         >
           <div>
@@ -312,7 +392,7 @@ function EditListing() {
           folderId={listingId}
           userId={userId}
           error={photoError}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || editLock.locked}
         />
 
         <div>
@@ -359,12 +439,29 @@ function EditListing() {
           </div>
         )}
 
-        <Button type="submit" className="w-full rounded-xl" disabled={mutation.isPending}>
-          {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save changes
+        <Button type="submit" className="w-full rounded-xl" disabled={mutation.isPending || editLock.locked}>
+          {editLock.locked ? (
+            <>
+              <Lock className="mr-2 h-4 w-4 text-accent" />
+              {editLock.label}
+            </>
+          ) : (
+            <>
+              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save changes
+            </>
+          )}
         </Button>
       </form>
     </div>
+
+    <SubmissionConfirmationModal
+      isOpen={isConfirmationOpen}
+      onClose={() => setIsConfirmationOpen(false)}
+      onConfirm={() => mutation.mutate()}
+      details={confirmationDetails}
+      isSubmitting={mutation.isPending}
+    />
     </VendorShell>
   );
 }

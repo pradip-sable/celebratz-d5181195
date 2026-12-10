@@ -21,6 +21,7 @@ import {
   computePackagePrice,
   effectiveListingPrice,
   formatInr,
+  getEditLockStatus,
   type DiscountType,
   type TierLike,
 } from "@/lib/pricing";
@@ -48,6 +49,7 @@ export interface PackageFormProps {
   };
   isEdit?: boolean;
   currentStatus?: string;
+  lastEditedAt?: string | null | undefined;
   rejectionReason?: string | null | undefined;
   isSubmitting?: boolean;
   onSubmit: (data: {
@@ -65,6 +67,7 @@ export const PackageForm: React.FC<PackageFormProps> = ({
   initialValues,
   isEdit = false,
   currentStatus,
+  lastEditedAt,
   rejectionReason,
   isSubmitting = false,
   onSubmit,
@@ -87,6 +90,11 @@ export const PackageForm: React.FC<PackageFormProps> = ({
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+
+  const editLock = useMemo(
+    () => (isEdit ? getEditLockStatus(lastEditedAt, currentStatus) : getEditLockStatus(null)),
+    [isEdit, lastEditedAt, currentStatus],
+  );
 
   // Selected component objects
   const selectedComponents = useMemo(() => {
@@ -147,21 +155,28 @@ export const PackageForm: React.FC<PackageFormProps> = ({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (editLock.locked) {
+      setErrorMessage(`24-hour edit restriction active. ${editLock.label}.`);
+      return;
+    }
     if (validate()) {
       setIsConfirmationOpen(true);
     }
   };
 
   const handleConfirmSubmit = async () => {
-    await onSubmit({
-      name: name.trim(),
-      description: description.trim(),
-      cover_image: coverImage.trim(),
-      discount_type: discountType,
-      discount_value: Number(discountValue),
-      listing_ids: selectedListingIds,
-    });
-    setIsConfirmationOpen(false);
+    try {
+      await onSubmit({
+        name: name.trim(),
+        description: description.trim(),
+        cover_image: coverImage.trim(),
+        discount_type: discountType,
+        discount_value: Number(discountValue),
+        listing_ids: selectedListingIds,
+      });
+    } finally {
+      setIsConfirmationOpen(false);
+    }
   };
 
   const savingsPercentage =
@@ -197,8 +212,28 @@ export const PackageForm: React.FC<PackageFormProps> = ({
         </div>
       )}
 
+      {/* 24-hour edit lock banner */}
+      {isEdit && editLock.locked && (
+        <div className="p-4 bg-accent-subtle border border-accent/40 rounded-2xl flex items-start gap-3 text-xs text-accent-dark">
+          <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent-dark shrink-0 mt-0.5">
+            <Lock className="w-4 h-4" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-accent-dark">24-Hour Edit Restriction Active</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-accent/20 text-accent-dark">
+                {editLock.label}
+              </span>
+            </div>
+            <p className="text-[11px] text-accent-dark leading-relaxed">
+              Because package changes require verification before being republished, vendors are limited to 1 update per 24 hours.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Edit review reminder banner */}
-      {isEdit && currentStatus === "live" && (
+      {isEdit && currentStatus === "live" && !editLock.locked && (
         <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-xs text-accent-foreground flex items-start gap-3">
           <Lock className="h-4 w-4 shrink-0 text-accent mt-0.5" />
           <div>
@@ -497,10 +532,15 @@ export const PackageForm: React.FC<PackageFormProps> = ({
 
           <Button
             type="submit"
-            disabled={isSubmitting || liveListings.length < 2}
+            disabled={isSubmitting || liveListings.length < 2 || editLock.locked}
             className="rounded-xl font-bold flex items-center gap-2"
           >
-            {isSubmitting ? (
+            {editLock.locked ? (
+              <>
+                <Lock className="h-4 w-4 text-accent" />
+                <span>{editLock.label}</span>
+              </>
+            ) : isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span>Saving Package...</span>

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { getMyPackages, getPackageForEdit, updatePackage } from "@/lib/packages.functions";
 import { PackageForm } from "@/components/PackageForm";
+import { formatEditLockError } from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
 import { Loader2 } from "lucide-react";
 
@@ -62,12 +63,18 @@ function EditPackageRoute() {
       }),
     onSuccess: () => {
       toast.success("Package updated and submitted for review!");
+      queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
       queryClient.invalidateQueries({ queryKey: ["package-edit", id] });
       navigate({ to: "/vendor/packages" });
     },
     onError: (e: any) => {
-      toast.error(e?.message ?? "Could not update package");
+      toast.error(formatEditLockError(e, "Could not update package"));
+      if (String(e?.message ?? "").includes("EDIT_LOCKED")) {
+        queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+        queryClient.invalidateQueries({ queryKey: ["package-edit", id] });
+      }
     },
   });
 
@@ -106,6 +113,7 @@ function EditPackageRoute() {
           liveListings={myPackagesData?.liveListings ?? []}
           initialValues={initialValues}
           currentStatus={pkg.status}
+          lastEditedAt={pkg.last_edited_at}
           rejectionReason={matchingPackage?.rejection_reason}
           isSubmitting={mutation.isPending}
           onSubmit={async (values) => {

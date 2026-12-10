@@ -6,7 +6,7 @@ import {
   getMyPackages,
   setMyPackageStatus,
 } from "@/lib/packages.functions";
-import { computePackagePrice, effectiveListingPrice, formatInr } from "@/lib/pricing";
+import { computePackagePrice, effectiveListingPrice, formatInr, getEditLockStatus } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { VendorShell } from "@/components/VendorShell";
 import {
@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Edit3,
   Gift,
+  Lock,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/packages/")({
@@ -151,6 +152,7 @@ function VendorPackagesIndex() {
               const isPaused = pkg.status === "paused";
               const isRejected = pkg.status === "rejected";
               const isPending = pkg.status === "pending";
+              const editLock = getEditLockStatus(pkg.last_edited_at, pkg.status);
 
               return (
                 <div
@@ -199,6 +201,15 @@ function VendorPackagesIndex() {
                               .join(" + ")}
                           </span>
                         </div>
+
+                        {editLock.locked && (
+                          <div className="pt-1">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent-subtle px-2.5 py-0.5 text-[10px] font-bold text-accent-dark">
+                              <Lock className="h-2.5 w-2.5 text-accent" />
+                              <span>{editLock.label}</span>
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -277,11 +288,24 @@ function VendorPackagesIndex() {
                       )}
 
                       {/* Edit action */}
-                      <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold">
-                        <Link to="/vendor/packages/$id/edit" params={{ id: pkg.id }}>
-                          <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit
-                        </Link>
-                      </Button>
+                      {editLock.locked ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          title={editLock.label}
+                          className="rounded-xl text-xs font-semibold opacity-50 cursor-not-allowed"
+                        >
+                          <Lock className="mr-1.5 h-3.5 w-3.5 text-accent" /> Edit
+                        </Button>
+                      ) : (
+                        <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold">
+                          <Link to="/vendor/packages/$id/edit" params={{ id: pkg.id }}>
+                            <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>

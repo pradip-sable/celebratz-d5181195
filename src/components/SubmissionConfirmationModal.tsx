@@ -1,18 +1,82 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ShieldCheck, Clock, CheckCircle2, X, Building2, Gift, MapPin } from "lucide-react";
-import { formatInr, unitLabel } from "@/lib/pricing";
+import { formatInr, getEditLockStatus, unitLabel } from "@/lib/pricing";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
+
+export function formatEditLockError(error: unknown, fallback = "Could not save changes"): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof (error as { message?: unknown } | null)?.message === "string"
+        ? String((error as { message: string }).message)
+        : "";
+
+  const match = message.match(/EDIT_LOCKED:\s*next edit available at\s+(\S+)/i);
+  if (!match) {
+    return message || fallback;
+  }
+
+  const nextEditMs = Date.parse(match[1]!);
+  if (!Number.isFinite(nextEditMs)) {
+    return "Editing is locked for 24 hours after the last edit.";
+  }
+
+  const derivedLastEditedAt = new Date(nextEditMs - 24 * 60 * 60 * 1000).toISOString();
+  const lockStatus = getEditLockStatus(derivedLastEditedAt);
+  return lockStatus.locked
+    ? `24-hour edit restriction active. ${lockStatus.label}.`
+    : "Editing is locked for 24 hours after the last edit.";
+}
+
+export function buildListingSubmissionDetails(params: {
+  type: "new_listing" | "edit_listing";
+  title: string;
+  categoryName?: string | undefined;
+  areaName?: string | undefined;
+  price: number;
+  pricingUnit: string;
+  tiersCount: number;
+  photosCount: number;
+  eventTypeNames: string[];
+}): SubmissionDetails {
+  const hasTiers = params.tiersCount >= 2;
+  return {
+    type: params.type,
+    title: params.title.trim() || (params.type === "new_listing" ? "New Listing" : "Listing"),
+    category: params.categoryName || undefined,
+    locality: params.areaName ? `${params.areaName}, Pune` : "Pune",
+    price: params.price,
+    pricingUnit: params.pricingUnit,
+    packagesCount: params.tiersCount,
+    photosCount: params.photosCount,
+    customDetails: [
+      { label: "Event Types", value: params.eventTypeNames.join(", ") || "Selected" },
+      {
+        label: "Pricing Structure",
+        value: hasTiers ? `${params.tiersCount} Active Tiers` : "Flat Starting Price",
+      },
+      {
+        label: "Moderation Policy",
+        value:
+          params.type === "edit_listing"
+            ? "Admin Verification / Instant Live (non-material)"
+            : "Queued for Admin Approval",
+      },
+      { label: "Edit Lock", value: "24-Hour Cooldown Activated" },
+    ],
+  };
+}
 
 export interface SubmissionDetails {
   type: "new_listing" | "edit_listing" | "add_tier" | "delete_tier" | "combo_package";
   title: string;
-  category?: string;
-  locality?: string;
-  price?: number;
-  pricingUnit?: string;
-  packagesCount?: number;
-  photosCount?: number;
-  customDetails?: { label: string; value: string }[];
+  category?: string | undefined;
+  locality?: string | undefined;
+  price?: number | undefined;
+  pricingUnit?: string | undefined;
+  packagesCount?: number | undefined;
+  photosCount?: number | undefined;
+  customDetails?: { label: string; value: string }[] | undefined;
 }
 
 export interface SubmissionConfirmationModalProps {
@@ -20,7 +84,7 @@ export interface SubmissionConfirmationModalProps {
   onClose: () => void;
   onConfirm: () => void;
   details: SubmissionDetails;
-  isSubmitting?: boolean;
+  isSubmitting?: boolean | undefined;
 }
 
 export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalProps> = ({
@@ -31,12 +95,30 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
   isSubmitting = false,
 }) => {
   const [hasConfirmed, setHasConfirmed] = useState<boolean>(false);
+  const wasSubmittingRef = useRef<boolean>(false);
 
-  useModalScrollLock(isOpen, onClose, {
+  const handleClose = () => {
+    setHasConfirmed(false);
+    onClose();
+  };
+
+  useModalScrollLock(isOpen, handleClose, {
     scrollToTopOnClose:
       hasConfirmed && (details.type === "new_listing" || details.type === "edit_listing"),
     restoreScroll: !hasConfirmed,
   });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setHasConfirmed(false);
+      wasSubmittingRef.current = false;
+      return;
+    }
+    if (wasSubmittingRef.current && !isSubmitting) {
+      setHasConfirmed(false);
+    }
+    wasSubmittingRef.current = isSubmitting;
+  }, [isOpen, isSubmitting]);
 
   const handleConfirmAction = () => {
     setHasConfirmed(true);
@@ -77,7 +159,7 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
         <div className="bg-primary text-primary-foreground p-5 sm:p-6 relative">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={isSubmitting}
             className="absolute top-4 right-4 p-1.5 rounded-full text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/10 transition-colors cursor-pointer disabled:opacity-50"
             aria-label="Close modal"
@@ -196,7 +278,7 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
         <div className="p-4 sm:p-5 bg-muted/30 border-t border-border flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={isSubmitting}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
           >

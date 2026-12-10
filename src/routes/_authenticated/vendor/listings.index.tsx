@@ -7,8 +7,8 @@ import { updateListingStatus } from "@/lib/vendor.functions";
 import { getMyPackages } from "@/lib/packages.functions";
 import { VendorShell } from "@/components/VendorShell";
 import { resolveMediaUrl } from "@/lib/media-url";
-import { formatInr, unitLabel } from "@/lib/pricing";
-import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Pause, Play } from "lucide-react";
+import { formatInr, getEditLockStatus, unitLabel } from "@/lib/pricing";
+import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Lock, Pause, Play, Unlock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/")({
   component: VendorListingsIndex,
@@ -105,6 +105,7 @@ function VendorListingsIndex() {
               const categoryName = listing.category?.name || "Service";
               const priceDisplay = formatInr(Number(listing.price_from ?? 0));
               const unitDisplay = unitLabel(listing.price_unit);
+              const editLock = getEditLockStatus(listing.last_edited_at, listing.status);
 
               return (
                 <div
@@ -148,6 +149,21 @@ function VendorListingsIndex() {
                       <p className="text-xs text-muted-foreground">
                         {areaName} &bull; {priceDisplay} {unitDisplay}
                       </p>
+
+                      {/* 24-Hour Edit Restriction Pill */}
+                      <div className="pt-1">
+                        {editLock.locked ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
+                            <Lock className="w-2.5 h-2.5 text-accent" />
+                            <span>{editLock.label}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-subtle text-success border border-success/30">
+                            <Unlock className="w-2.5 h-2.5 text-success" />
+                            <span>Unlocked (24h window ready)</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -164,14 +180,26 @@ function VendorListingsIndex() {
                   {/* Actions Bar */}
                   <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-2.5 items-center justify-between">
                     <div className="flex flex-wrap gap-2.5 items-center">
-                      <Link
-                        to="/vendor/listings/$listingId/edit"
-                        params={{ listingId: listing.id }}
-                        className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit3 className="w-3 h-3 text-primary" />
-                        <span>Edit Listing Details</span>
-                      </Link>
+                      {editLock.locked ? (
+                        <button
+                          type="button"
+                          disabled
+                          title={editLock.label}
+                          className="text-[11px] font-semibold text-muted-foreground opacity-60 cursor-not-allowed flex items-center gap-1"
+                        >
+                          <Lock className="w-3 h-3 text-accent" />
+                          <span>Edit Listing Details</span>
+                        </button>
+                      ) : (
+                        <Link
+                          to="/vendor/listings/$listingId/edit"
+                          params={{ listingId: listing.id }}
+                          className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3 text-primary" />
+                          <span>Edit Listing Details</span>
+                        </Link>
+                      )}
 
                       <Link
                         to="/vendor/calendar/$listingId"

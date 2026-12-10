@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2 } from "lucide-react";
 import { TierEditor, type TierDraft, tiersToPayload } from "@/components/TierEditor";
 import { ListingPhotoUploader, type MediaItem } from "@/components/ListingPhotoUploader";
+import {
+  SubmissionConfirmationModal,
+  buildListingSubmissionDetails,
+} from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/new")({
@@ -39,6 +43,7 @@ const PRICE_UNITS = [
 
 function NewListing() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fetchOptions = useServerFn(getVendorFormOptions);
   const create = useServerFn(createListing);
   const saveMedia = useServerFn(setListingMedia);
@@ -65,6 +70,7 @@ function NewListing() {
       : Math.random().toString(36).substring(2, 15),
   );
   const [userId, setUserId] = useState<string>("");
+  const [isConfirmationOpen, setIsConfirmationOpen] = useState<boolean>(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -83,6 +89,38 @@ function NewListing() {
     const prices = tiers.map((t) => Number(t.price)).filter((p) => !isNaN(p) && p > 0);
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [tiers, hasTiers]);
+
+  const confirmationDetails = useMemo(
+    () =>
+      buildListingSubmissionDetails({
+        type: "new_listing",
+        title: form.title,
+        categoryName: (options?.categories ?? []).find((c: any) => c.id === form.category_id)?.name,
+        areaName: (options?.areas ?? []).find((a: any) => a.id === form.area_id)?.name,
+        price: hasTiers ? (lowestTierPrice ?? (Number(form.price_from) || 0)) : Number(form.price_from) || 0,
+        pricingUnit: form.price_unit,
+        tiersCount: tiers.length,
+        photosCount: photos.length,
+        eventTypeNames: (options?.eventTypes ?? [])
+          .filter((et: any) => eventTypeIds.includes(et.id))
+          .map((et: any) => et.name),
+      }),
+    [
+      options?.categories,
+      options?.areas,
+      options?.eventTypes,
+      form.category_id,
+      form.area_id,
+      form.title,
+      form.price_from,
+      form.price_unit,
+      eventTypeIds,
+      hasTiers,
+      lowestTierPrice,
+      tiers.length,
+      photos.length,
+    ],
+  );
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -116,6 +154,8 @@ function NewListing() {
           },
         });
       } catch (mediaErr: any) {
+        setIsConfirmationOpen(false);
+        queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
         toast.error("Listing created, but photo upload failed. Please add photos on the edit page.");
         navigate({
           to: "/vendor/listings/$listingId/edit",
@@ -124,10 +164,15 @@ function NewListing() {
         return;
       }
 
+      setIsConfirmationOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
       toast.success("Listing submitted for review");
       navigate({ to: "/vendor" });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not create listing"),
+    onError: (e: any) => {
+      setIsConfirmationOpen(false);
+      toast.error(e?.message ?? "Could not create listing");
+    },
   });
 
   if (isLoading) {
@@ -181,7 +226,7 @@ function NewListing() {
               toast.error("Google Maps link must be a valid https:// URL");
               return;
             }
-            mutation.mutate();
+            setIsConfirmationOpen(true);
           }}
         >
           <div>
@@ -355,6 +400,14 @@ function NewListing() {
         </Button>
       </form>
     </div>
+
+    <SubmissionConfirmationModal
+      isOpen={isConfirmationOpen}
+      onClose={() => setIsConfirmationOpen(false)}
+      onConfirm={() => mutation.mutate()}
+      details={confirmationDetails}
+      isSubmitting={mutation.isPending}
+    />
     </VendorShell>
   );
 }
