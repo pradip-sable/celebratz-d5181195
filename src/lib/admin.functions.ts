@@ -24,7 +24,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false }),
         context.supabase
           .from("listings")
-          .select("id, title, slug, status, rejection_reason, is_featured, price_from, price_unit, created_at, category:categories(name), vendor:vendors(business_name), listing_tiers(id, name, price, is_active)")
+          .select("id, title, slug, status, rejection_reason, is_featured, price_from, price_unit, created_at, category:categories(name), area:areas(name), vendor:vendors(business_name, contact_phone), listing_tiers(id, name, price, is_active), listing_media(storage_path, position)")
           .order("created_at", { ascending: false }),
         context.supabase
           .from("requests")
@@ -172,4 +172,25 @@ export const getIsAdmin = createServerFn({ method: "GET" })
       _role: "admin",
     });
     return { isAdmin: Boolean(data) };
+  });
+
+export const getListingForAdminReview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ listingId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { data: listing, error } = await context.supabase
+      .from("listings")
+      .select(
+        "id, title, slug, description, status, rejection_reason, address, google_maps_url, price_from, price_unit, is_featured, created_at, last_edited_at, category:categories(name, slug), area:areas(name), vendor:vendors(id, business_name, about, contact_phone, contact_email, status), listing_attributes(field_key, value), listing_event_types(event_types(name, slug)), listing_tiers(id, name, description, price, features, sort_order, is_active), listing_media(id, storage_path, type, position, alt_text)",
+      )
+      .eq("id", data.listingId)
+      .single();
+    if (error) throw error;
+    const l: any = listing;
+    return {
+      ...l,
+      listing_tiers: [...(l.listing_tiers ?? [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
+      listing_media: [...(l.listing_media ?? [])].sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)),
+    };
   });
