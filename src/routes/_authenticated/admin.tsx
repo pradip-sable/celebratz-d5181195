@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   getAdminOverview,
+  getListingForAdminReview,
   setListingFeatured,
   setListingStatusAdmin,
   setPackageStatusAdmin,
@@ -16,18 +17,141 @@ import {
   AlertCircle,
   AlertTriangle,
   Building2,
+  CheckCircle2,
   Clock,
   ExternalLink,
+  Eye,
   FolderTree,
+  ImageOff,
   Inbox,
   Loader2,
+  Mail,
+  MapPin,
   Package,
+  Phone,
   ShieldAlert,
   Star,
+  X,
 } from "lucide-react";
 import { BrandName } from "@/components/BrandName";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
+import { resolveMediaUrl } from "@/lib/media-url";
 import { computePackagePrice, formatInr, unitLabel } from "@/lib/pricing";
+
+type AdminListingMedia = {
+  id?: string;
+  storage_path: string;
+  type?: string | null;
+  position?: number | null;
+  alt_text?: string | null;
+};
+
+type AdminListingTier = {
+  id: string;
+  name: string;
+  description?: string | null;
+  price: number | null;
+  features?: string[] | null;
+  sort_order?: number | null;
+  is_active?: boolean | null;
+};
+
+type AdminOverviewListing = {
+  id: string;
+  title: string;
+  slug?: string | null;
+  status: string;
+  rejection_reason?: string | null;
+  is_featured?: boolean | null;
+  price_from?: number | null;
+  price_unit?: string | null;
+  created_at?: string | null;
+  category?: { name: string | null } | null;
+  area?: { name: string | null } | null;
+  vendor?: { business_name: string | null; contact_phone?: string | null } | null;
+  listing_tiers?: AdminListingTier[] | null;
+  listing_media?: AdminListingMedia[] | null;
+};
+
+type AdminListingReview = {
+  id: string;
+  title: string;
+  slug?: string | null;
+  description?: string | null;
+  status: string;
+  rejection_reason?: string | null;
+  address?: string | null;
+  google_maps_url?: string | null;
+  price_from?: number | null;
+  price_unit?: string | null;
+  is_featured?: boolean | null;
+  created_at?: string | null;
+  last_edited_at?: string | null;
+  category?: { name: string | null; slug?: string | null } | null;
+  area?: { name: string | null } | null;
+  vendor?: {
+    id: string;
+    business_name: string | null;
+    about?: string | null;
+    contact_phone?: string | null;
+    contact_email?: string | null;
+    status?: string | null;
+  } | null;
+  listing_attributes?: Array<{ field_key: string; value: unknown }> | null;
+  listing_event_types?: Array<{ event_types?: { name: string | null; slug?: string | null } | null }> | null;
+  listing_tiers?: AdminListingTier[] | null;
+  listing_media?: AdminListingMedia[] | null;
+};
+
+function getCoverImageUrl(media?: AdminListingMedia[] | null): string | null {
+  if (!media || media.length === 0) return null;
+  const sorted = media
+    .slice()
+    .sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
+  for (const item of sorted) {
+    const url = resolveMediaUrl(item.storage_path);
+    if (url) return url;
+  }
+  return null;
+}
+
+function getStatusBadgeClasses(status: string): string {
+  switch (status) {
+    case "live":
+      return "bg-success-subtle text-success border-success/30";
+    case "pending":
+      return "bg-warning/10 text-warning border-warning/20";
+    case "rejected":
+      return "bg-destructive/10 text-destructive border-destructive/20";
+    default:
+      return "bg-muted text-muted-foreground border-border";
+  }
+}
+
+function formatAttributeLabel(fieldKey: string): string {
+  return fieldKey
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function formatAttributeValue(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) {
+    const items = value
+      .map((item) => (item === null || item === undefined ? "" : String(item).trim()))
+      .filter(Boolean);
+    return items.length > 0 ? items.join(", ") : null;
+  }
+  const str = String(value).trim();
+  return str.length > 0 ? str : null;
+}
+
+function isSafeHttpUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
+}
 
 export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPanel,
@@ -46,6 +170,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminPanel() {
   const queryClient = useQueryClient();
   const fetchOverview = useServerFn(getAdminOverview);
+  const fetchListingReview = useServerFn(getListingForAdminReview);
   const vendorStatus = useServerFn(setVendorStatus);
   const listingStatus = useServerFn(setListingStatusAdmin);
   const listingFeatured = useServerFn(setListingFeatured);
@@ -61,10 +186,32 @@ function AdminPanel() {
     title: string;
   } | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [reviewListingId, setReviewListingId] = useState<string | null>(null);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
   useModalScrollLock(Boolean(rejectModalData), () => setRejectModalData(null));
+  useModalScrollLock(Boolean(reviewListingId), () => {
+    if (!rejectModalData) {
+      setReviewListingId(null);
+    }
+  });
+
+  useEffect(() => {
+    setActivePhotoIndex(0);
+  }, [reviewListingId]);
 
   const { data, isLoading, error } = useQuery({ queryKey: ["admin-overview"], queryFn: () => fetchOverview() });
+  const {
+    data: reviewListing,
+    isLoading: isReviewLoading,
+    error: reviewError,
+  } = useQuery<AdminListingReview>({
+    queryKey: ["admin-listing-review", reviewListingId],
+    queryFn: (): Promise<AdminListingReview> =>
+      fetchListingReview({ data: { listingId: reviewListingId! } }),
+    enabled: Boolean(reviewListingId),
+    staleTime: 0,
+  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
   const onError = (e: any) => toast.error(e?.message ?? "Action failed");
@@ -80,11 +227,14 @@ function AdminPanel() {
   const listingMutation = useMutation({
     mutationFn: (vars: { listingId: string; status: "live" | "rejected" | "paused"; reason?: string }) =>
       listingStatus({ data: vars }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       toast.success("Listing updated");
       invalidate();
+      queryClient.invalidateQueries({ queryKey: ["admin-listing-review", vars.listingId] });
+      queryClient.invalidateQueries({ queryKey: ["admin-listing-review"] });
       setRejectModalData(null);
       setRejectionReason("");
+      setReviewListingId(null);
     },
     onError,
   });
@@ -153,14 +303,14 @@ function AdminPanel() {
   }
 
   const allVendors = data?.vendors ?? [];
-  const allListings = data?.listings ?? [];
+  const allListings: AdminOverviewListing[] = data?.listings ?? [];
   const allPackages = data?.packages ?? [];
   const allRequests = data?.requests ?? [];
   const allReviews = data?.reviews ?? [];
   const allCategories = data?.categories ?? [];
 
   const pendingVendors = allVendors.filter((v: any) => v.status === "pending");
-  const pendingListings = allListings.filter((l: any) => l.status === "pending");
+  const pendingListings = allListings.filter((l) => l.status === "pending");
   const pendingPackages = allPackages.filter((p: any) => p.status === "pending");
   const pendingReviews = allReviews.filter((r: any) => r.status === "pending");
 
@@ -276,42 +426,106 @@ function AdminPanel() {
       </section>
 
       <section className="mt-10">
-        <h2 className="font-serif text-xl font-semibold">Listings pending review ({pendingListings.length})</h2>
-        <div className="mt-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-xl font-semibold">Listings pending review ({pendingListings.length})</h2>
+          <span className="text-xs text-muted-foreground">Verify pricing, photos, location and contact numbers</span>
+        </div>
+        <div className="mt-4 space-y-4">
           {pendingListings.length === 0 && <Empty>No listings waiting.</Empty>}
-          {pendingListings.map((l: any) => (
-            <Card key={l.id}>
-              <div className="space-y-1.5 flex-1 min-w-0 pr-3">
-                <p className="font-medium">{l.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {l.vendor?.business_name} • {l.category?.name}
-                </p>
-                <RejectionNotice label="Previous rejection reason" reason={l.rejection_reason} />
+          {pendingListings.map((l) => {
+            const coverUrl = getCoverImageUrl(l.listing_media);
+            const tierCount = (l.listing_tiers ?? []).length;
+            const unitText = unitLabel(l.price_unit);
+            const areaLabel = l.area?.name ? `${l.area.name}, Pune` : "Pune";
+
+            return (
+              <div
+                key={l.id}
+                className="bg-card rounded-3xl border border-accent/40 p-5 shadow-xs flex flex-col md:flex-row gap-4 items-start md:items-center justify-between"
+              >
+                <div className="flex gap-4 flex-1 min-w-0">
+                  {coverUrl ? (
+                    <img
+                      src={coverUrl}
+                      alt={l.title}
+                      className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover shrink-0 border border-border bg-muted"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl shrink-0 border border-border bg-muted flex flex-col items-center justify-center text-muted-foreground text-[10px] font-medium gap-1">
+                      <ImageOff className="w-4 h-4" />
+                      <span>No photo</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {l.category?.name && (
+                        <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-accent-subtle text-accent-dark">
+                          {l.category.name}
+                        </span>
+                      )}
+                      <span className="text-xs text-muted-foreground">&bull; {areaLabel}</span>
+                      {tierCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-primary-subtle text-primary">
+                          {tierCount} Package Tier{tierCount === 1 ? "" : "s"} Attached
+                        </span>
+                      )}
+                    </div>
+
+                    <h4 className="font-bold text-base text-foreground">{l.title}</h4>
+
+                    <p className="text-xs text-muted-foreground">
+                      Vendor:{" "}
+                      <span className="font-semibold text-foreground">
+                        {l.vendor?.business_name || "Unknown vendor"}
+                      </span>
+                      {l.vendor?.contact_phone ? ` (${l.vendor.contact_phone})` : ""} &bull;{" "}
+                      {formatInr(l.price_from)}
+                      {unitText ? ` ${unitText}` : ""}
+                    </p>
+
+                    <RejectionNotice label="Previous rejection reason" reason={l.rejection_reason} />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-xl text-xs font-semibold"
+                    onClick={() => setReviewListingId(l.id)}
+                  >
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    Review details
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-xl text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+                    disabled={listingMutation.isPending}
+                    onClick={() => {
+                      setRejectModalData({ kind: "listing", id: l.id, title: l.title });
+                      setRejectionReason("");
+                    }}
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="rounded-xl text-xs font-bold bg-success hover:bg-success/90 text-success-foreground shadow-xs"
+                    disabled={listingMutation.isPending}
+                    onClick={() => listingMutation.mutate({ listingId: l.id, status: "live" })}
+                  >
+                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                    Publish
+                  </Button>
+                </div>
               </div>
-              <div className="flex gap-2 shrink-0">
-                <Button
-                  size="sm"
-                  className="rounded-xl"
-                  disabled={listingMutation.isPending}
-                  onClick={() => listingMutation.mutate({ listingId: l.id, status: "live" })}
-                >
-                  Publish
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-xl"
-                  disabled={listingMutation.isPending}
-                  onClick={() => {
-                    setRejectModalData({ kind: "listing", id: l.id, title: l.title });
-                    setRejectionReason("");
-                  }}
-                >
-                  Reject
-                </Button>
-              </div>
-            </Card>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -425,7 +639,7 @@ function AdminPanel() {
           <h2 className="font-serif text-xl font-semibold">All listings ({allListings.length})</h2>
           <div className="mt-4 space-y-3">
             {allListings.length === 0 && <Empty>No listings found.</Empty>}
-            {allListings.map((l: any) => (
+            {allListings.map((l) => (
               <Card key={l.id}>
                 <div className="space-y-1.5 flex-1 min-w-0 pr-3">
                   <p className="font-medium">{l.title}</p>
@@ -438,6 +652,16 @@ function AdminPanel() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-xl text-xs font-semibold"
+                    onClick={() => setReviewListingId(l.id)}
+                  >
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    Review details
+                  </Button>
                   <button
                     type="button"
                     disabled={featuredMutation.isPending}
@@ -676,9 +900,31 @@ function AdminPanel() {
         </section>
       )}
 
+      {/* Listing Review Modal */}
+      {reviewListingId && (
+        <ListingReviewModal
+          listing={reviewListing}
+          isLoading={isReviewLoading}
+          error={reviewError}
+          activePhotoIndex={activePhotoIndex}
+          onSelectPhoto={setActivePhotoIndex}
+          isMutating={listingMutation.isPending}
+          onClose={() => setReviewListingId(null)}
+          onPublish={() => {
+            if (!reviewListing) return;
+            listingMutation.mutate({ listingId: reviewListing.id, status: "live" });
+          }}
+          onReject={() => {
+            if (!reviewListing) return;
+            setRejectModalData({ kind: "listing", id: reviewListing.id, title: reviewListing.title });
+            setRejectionReason("");
+          }}
+        />
+      )}
+
       {/* Rejection Reason Modal (Packages & Listings) */}
       {rejectModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-dark/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-surface-dark/60 backdrop-blur-xs">
           <div className="bg-card rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-border animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-5 h-5" />
@@ -754,7 +1000,7 @@ function AdminPanel() {
   );
 }
 
-function RejectionNotice({ label, reason }: { label: string; reason?: string | null }) {
+function RejectionNotice({ label, reason }: { label: string; reason?: string | null | undefined }) {
   if (!reason) return null;
   return (
     <div className="mt-2 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive flex items-start gap-1.5">
@@ -777,5 +1023,371 @@ function Card({ children }: { children: React.ReactNode }) {
 function Empty({ children }: { children: React.ReactNode }) {
   return (
     <p className="rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">{children}</p>
+  );
+}
+
+function ListingReviewModal({
+  listing,
+  isLoading,
+  error,
+  activePhotoIndex,
+  onSelectPhoto,
+  isMutating,
+  onClose,
+  onPublish,
+  onReject,
+}: {
+  listing: AdminListingReview | undefined;
+  isLoading: boolean;
+  error: unknown;
+  activePhotoIndex: number;
+  onSelectPhoto: (idx: number) => void;
+  isMutating: boolean;
+  onClose: () => void;
+  onPublish: () => void;
+  onReject: () => void;
+}) {
+  const gallery = (listing?.listing_media ?? [])
+    .slice()
+    .sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER))
+    .map((m) => ({
+      url: resolveMediaUrl(m.storage_path),
+      alt: m.alt_text || listing?.title || "Listing photo",
+    }))
+    .filter((item): item is { url: string; alt: string } => Boolean(item.url));
+
+  const safePhotoIndex = activePhotoIndex < gallery.length ? activePhotoIndex : 0;
+  const activePhoto = gallery[safePhotoIndex];
+  const eventTypes = (listing?.listing_event_types ?? [])
+    .map((entry) => entry.event_types?.name)
+    .filter((name): name is string => Boolean(name && name.trim().length > 0));
+  const attributes = (listing?.listing_attributes ?? [])
+    .map((attr) => ({
+      key: attr.field_key,
+      label: formatAttributeLabel(attr.field_key),
+      value: formatAttributeValue(attr.value),
+    }))
+    .filter((attr): attr is { key: string; label: string; value: string } => Boolean(attr.value));
+  const tiers = (listing?.listing_tiers ?? [])
+    .slice()
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const unitText = unitLabel(listing?.price_unit);
+  const isPending = listing?.status === "pending";
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Listing review details"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-surface-dark/60 backdrop-blur-xs"
+    >
+      <div className="bg-card rounded-2xl sm:rounded-3xl w-full max-w-4xl h-[94vh] sm:h-auto sm:max-h-[92vh] flex flex-col shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        {/* Sticky Header */}
+        <div className="shrink-0 sticky top-0 z-10 px-4 py-3.5 sm:px-6 border-b border-border bg-card flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary-subtle text-primary">
+              Admin Listing Review
+            </span>
+            {listing?.category?.name && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-accent-subtle text-accent-dark">
+                {listing.category.name}
+              </span>
+            )}
+            {listing?.status && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border capitalize ${getStatusBadgeClasses(
+                  listing.status,
+                )}`}
+              >
+                {listing.status}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close review modal"
+            className="p-2 rounded-xl bg-muted hover:bg-muted/80 text-foreground transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-2 text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin" />
+              <span className="text-xs">Loading listing details...</span>
+            </div>
+          ) : error || !listing ? (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-center space-y-2">
+              <AlertCircle className="h-6 w-6 text-destructive mx-auto" />
+              <p className="text-sm font-semibold text-destructive">Could not load listing details.</p>
+              <p className="text-xs text-muted-foreground">Please close and try again.</p>
+            </div>
+          ) : (
+            <>
+              {/* Title, Area, Price & Rejection Reason */}
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-foreground">
+                      {listing.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>{listing.area?.name ? `${listing.area.name}, Pune` : "Pune"}</span>
+                    </p>
+                  </div>
+                  <div className="sm:text-right shrink-0">
+                    <div className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
+                      Starting Price
+                    </div>
+                    <div className="font-serif text-xl font-bold text-primary">
+                      {formatInr(listing.price_from)}
+                      {unitText ? (
+                        <span className="text-xs font-sans font-normal text-muted-foreground"> {unitText}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                <RejectionNotice
+                  label={listing.status === "pending" ? "Previous rejection reason" : "Rejection reason"}
+                  reason={listing.rejection_reason}
+                />
+              </div>
+
+              {/* Photo Gallery */}
+              <div className="space-y-3">
+                {activePhoto ? (
+                  <div className="relative h-56 sm:h-72 rounded-2xl overflow-hidden border border-border bg-muted">
+                    <img
+                      src={activePhoto.url}
+                      alt={activePhoto.alt}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-surface-dark/70 text-surface-dark-foreground text-[11px] font-semibold backdrop-blur-xs">
+                      Photo {safePhotoIndex + 1} of {gallery.length}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="h-44 rounded-2xl border border-dashed border-border bg-muted/40 flex flex-col items-center justify-center gap-1.5 text-muted-foreground">
+                    <ImageOff className="w-6 h-6" />
+                    <span className="text-xs font-medium">No photos uploaded</span>
+                  </div>
+                )}
+
+                {gallery.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {gallery.map((photo, idx) => (
+                      <button
+                        key={`${photo.url}_${idx}`}
+                        type="button"
+                        onClick={() => onSelectPhoto(idx)}
+                        className={`w-20 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                          safePhotoIndex === idx ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"
+                        }`}
+                      >
+                        <img src={photo.url} alt={photo.alt} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Description */}
+              <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Description</h4>
+                <p className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+                  {listing.description?.trim() || "No description provided."}
+                </p>
+              </div>
+
+              {/* Location & Event Types */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border p-4 space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Location &amp; Maps
+                  </h4>
+                  <p className="text-xs text-foreground">
+                    <span className="font-semibold">Area:</span>{" "}
+                    {listing.area?.name ? `${listing.area.name}, Pune` : "Pune"}
+                  </p>
+                  <p className="text-xs text-foreground">
+                    <span className="font-semibold">Address:</span>{" "}
+                    {listing.address?.trim() || "Not provided"}
+                  </p>
+                  {isSafeHttpUrl(listing.google_maps_url) ? (
+                    <a
+                      href={listing.google_maps_url!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Google Maps location</span>
+                    </a>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Google Maps link: Not provided</p>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-border p-4 space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Event Types
+                  </h4>
+                  {eventTypes.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {eventTypes.map((name) => (
+                        <span
+                          key={name}
+                          className="px-2.5 py-1 rounded-lg bg-muted text-xs font-medium text-foreground"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">None specified</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Category Attributes */}
+              <div className="rounded-2xl border border-border p-4 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Category Attributes
+                </h4>
+                {attributes.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {attributes.map((attr) => (
+                      <div
+                        key={attr.key}
+                        className="rounded-xl bg-muted/40 border border-border-subtle px-3 py-2 text-xs flex justify-between gap-3"
+                      >
+                        <span className="text-muted-foreground font-medium">{attr.label}</span>
+                        <span className="font-semibold text-foreground text-right">{attr.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No category attributes provided.</p>
+                )}
+              </div>
+
+              {/* Package Tiers */}
+              <div className="rounded-2xl border border-border p-4 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Package Tiers ({tiers.length})
+                </h4>
+                {tiers.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tiers.map((tier) => (
+                      <div
+                        key={tier.id}
+                        className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-sm text-foreground">{tier.name}</span>
+                            {tier.is_active === false && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-muted text-muted-foreground">
+                                Inactive
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-serif font-bold text-sm text-primary shrink-0">
+                            {formatInr(tier.price)}
+                          </span>
+                        </div>
+                        {tier.description && (
+                          <p className="text-xs text-muted-foreground">{tier.description}</p>
+                        )}
+                        {Array.isArray(tier.features) && tier.features.length > 0 && (
+                          <ul className="space-y-1 pt-1 text-xs text-foreground list-disc list-inside">
+                            {tier.features.map((feat, idx) => (
+                              <li key={`${tier.id}_feat_${idx}`}>{feat}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Flat pricing (no tiers configured).</p>
+                )}
+              </div>
+
+              {/* Vendor Details (Admin Only) */}
+              <div className="rounded-2xl border border-primary/25 bg-primary-subtle p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-primary">
+                    Vendor Details (Admin Only)
+                  </h4>
+                  {listing.vendor?.status && (
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-card text-foreground border border-border">
+                      Vendor: {listing.vendor.status}
+                    </span>
+                  )}
+                </div>
+                <p className="font-semibold text-sm text-foreground">
+                  {listing.vendor?.business_name || "Unknown vendor"}
+                </p>
+                {listing.vendor?.about && (
+                  <p className="text-xs text-muted-foreground leading-relaxed">{listing.vendor.about}</p>
+                )}
+                <div className="flex flex-wrap gap-4 pt-1 text-xs text-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-primary" />
+                    <span>{listing.vendor?.contact_phone || "No phone"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-primary" />
+                    <span>{listing.vendor?.contact_email || "No email"}</span>
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="shrink-0 sticky bottom-0 z-10 px-4 py-3 sm:px-6 border-t border-border bg-muted/30 flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onClose} className="rounded-xl text-xs">
+            Close
+          </Button>
+          {isPending && listing && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isMutating}
+                onClick={onReject}
+                className="rounded-xl text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+              >
+                Reject
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isMutating}
+                onClick={onPublish}
+                className="rounded-xl text-xs font-bold bg-success hover:bg-success/90 text-success-foreground shadow-xs"
+              >
+                {isMutating ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Publish
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
