@@ -39,6 +39,11 @@ const NEXT: Record<string, "available" | "tentative" | "booked"> = {
 
 const MAX_FORWARD_MONTHS = 12;
 
+function formatLastUpdatedLabel(text: string): string {
+  if (text === "Update pending") return "Pending";
+  return text.replace(/^Updated\s+/i, "");
+}
+
 const STATE_UI: Record<
   "available" | "tentative" | "booked",
   { cellClass: string; textClass: string; label: string }
@@ -306,7 +311,7 @@ function VendorCalendar() {
 
         <div className="p-3 bg-muted/40 rounded-xl border border-border flex flex-wrap justify-between items-center gap-2 text-xs text-muted-foreground">
           <span>
-            Last Updated: <strong className="text-foreground">{lastUpdatedInfo.text}</strong>
+            Last Updated: <strong className="text-foreground">{formatLastUpdatedLabel(lastUpdatedInfo.text)}</strong>
           </span>
           <span className="text-[11px] text-primary font-semibold">⚡ Auto-saved to live marketplace</span>
         </div>

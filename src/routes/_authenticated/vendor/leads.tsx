@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getVendorLeads } from "@/lib/vendor.functions";
 import { updateRequestStatus, sendRequestMessage } from "@/lib/dashboard.functions";
+import { formatInr } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -26,7 +27,26 @@ import {
   XCircle,
   AlertCircle,
   Inbox,
+  Layers,
+  Gift,
+  Check,
 } from "lucide-react";
+
+type VendorLeadsData = Awaited<ReturnType<typeof getVendorLeads>>;
+type VendorLead = VendorLeadsData["leads"][number];
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof (error as { message?: unknown }).message === "string"
+  ) {
+    return (error as { message: string }).message;
+  }
+  return fallback;
+}
 
 export const Route = createFileRoute("/_authenticated/vendor/leads")({
   component: VendorLeads,
@@ -68,7 +88,7 @@ function VendorLeads() {
       queryClient.invalidateQueries({ queryKey: ["vendor-leads"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update lead"),
+    onError: (e: unknown) => toast.error(getErrorMessage(e, "Could not update lead")),
   });
 
   const replyMutation = useMutation({
@@ -79,7 +99,7 @@ function VendorLeads() {
       queryClient.invalidateQueries({ queryKey: ["vendor-leads"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not send reply"),
+    onError: (e: unknown) => toast.error(getErrorMessage(e, "Could not send reply")),
   });
 
   const allLeads = data?.leads ?? [];
@@ -144,7 +164,7 @@ function VendorLeads() {
     );
   }
 
-  const leads = allLeads.filter((l: any) => {
+  const leads = allLeads.filter((l) => {
     const matchesStatus = filter === "all" || l.status === filter;
     const matchesListing = listingFilter === "all" || l.listing?.id === listingFilter;
     return matchesStatus && matchesListing;
@@ -243,7 +263,7 @@ function VendorLeads() {
           </div>
         ) : (
           <div className="space-y-4">
-            {leads.map((lead: any) => (
+            {leads.map((lead) => (
               <VendorLeadCard
                 key={lead.id}
                 lead={lead}
@@ -266,7 +286,7 @@ function VendorLeads() {
 }
 
 interface VendorLeadCardProps {
-  lead: any;
+  lead: VendorLead;
   vendorBusinessName?: string | null | undefined;
   onUpdateStatus: (status: "accepted" | "declined" | "closed", note?: string) => void;
   onSendReply: (body: string, reset: () => void) => void;
@@ -286,16 +306,27 @@ function VendorLeadCard({
   const [replyText, setReplyText] = useState("");
 
   const title = lead.listing?.title || lead.package?.name || "Booking Request";
+  const packageSummary = lead.package_summary;
+  const attachedTier = lead.tier;
+  const hasHighlightedPackage = Boolean(packageSummary || attachedTier);
   const rawDigits = lead.phone_snapshot ? String(lead.phone_snapshot).replace(/\D/g, "") : "";
   const cleanDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
   const waContext = lead.package?.name
     ? ` (${lead.package.name} package)`
-    : lead.tier?.name
-      ? ` (${lead.tier.name} tier)`
+    : attachedTier?.name
+      ? ` (${attachedTier.name} tier)`
       : "";
   const waMessage = encodeURIComponent(
     `Hello ${lead.customer_name || "there"}, this is ${vendorBusinessName || "us"} regarding your Celebratz request for ${lead.event_type || "your celebration"}${lead.event_date ? ` on ${lead.event_date}` : ""}${waContext}. We have accepted your request and would love to coordinate next steps with you!`,
   );
+
+  const packageHasPricedComponent = packageSummary
+    ? packageSummary.components.some((c) => c.price != null)
+    : false;
+  const packageSavingsPct =
+    packageSummary && packageSummary.base > 0 && packageSummary.discount > 0
+      ? Math.round((packageSummary.discount / packageSummary.base) * 100)
+      : 0;
 
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-xs space-y-4">
@@ -303,11 +334,6 @@ function VendorLeadCard({
         <div>
           <p className="font-bold text-base text-foreground">{lead.customer_name ?? "Guest Customer"}</p>
           <p className="text-sm text-muted-foreground">{title}</p>
-          {(lead.package?.name || lead.tier?.name) && (
-            <p className="text-xs text-primary font-medium mt-0.5">
-              {lead.package ? `Combo: ${lead.package.name}` : `Tier: ${lead.tier?.name}`}
-            </p>
-          )}
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline">
@@ -335,6 +361,126 @@ function VendorLeadCard({
           )}
         </div>
       </div>
+
+      {/* Highlighted Package / Tier Block */}
+      {hasHighlightedPackage && packageSummary && (
+        <div className="p-3.5 rounded-xl border bg-gradient-to-r from-accent-subtle/90 via-primary-subtle/40 to-muted/40 border-accent/90 space-y-2.5 shadow-2xs">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-primary text-accent flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs mt-0.5">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-dark bg-primary-subtle/90 px-2 py-0.5 rounded-md inline-block">
+                  Multi-Service Combo
+                </span>
+                <h4 className="font-serif font-bold text-sm text-foreground mt-1 truncate">
+                  {lead.package?.name || "Multi-Service Combo"}
+                </h4>
+              </div>
+            </div>
+
+            <div className="text-left sm:text-right bg-card px-3 py-1.5 rounded-xl border border-accent/30 shadow-2xs shrink-0">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">
+                Selected Package Value
+              </span>
+              <span className="font-serif font-extrabold text-sm sm:text-base text-primary-dark">
+                {packageHasPricedComponent ? formatInr(packageSummary.total) : "Custom Quote"}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-accent/40 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <span className="text-[10px] font-bold uppercase text-primary-dark tracking-wider flex items-center gap-1">
+                <Layers className="w-3 h-3 text-primary" />
+                Bundled Inclusions ({packageSummary.components.length}{" "}
+                {packageSummary.components.length === 1 ? "Service" : "Services"})
+              </span>
+              {packageSummary.base > 0 && packageSummary.discount > 0 && (
+                <span className="text-[10px] font-bold text-success bg-success-subtle px-2 py-0.5 rounded-md border border-success/20">
+                  Save {formatInr(packageSummary.discount)} ({packageSavingsPct}% OFF)
+                </span>
+              )}
+            </div>
+
+            {packageSummary.components.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {packageSummary.components.map((comp) => (
+                  <div
+                    key={comp.listing_id}
+                    className="text-[11px] bg-card border border-accent/40 px-2.5 py-1.5 rounded-lg text-foreground flex items-center justify-between gap-2 shadow-2xs min-w-0"
+                  >
+                    <div className="min-w-0 truncate">
+                      {comp.category_name && (
+                        <span className="font-bold text-primary uppercase text-[9px] mr-1.5">
+                          {comp.category_name}:
+                        </span>
+                      )}
+                      <span className="font-medium text-foreground">{comp.title}</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-muted-foreground shrink-0 font-serif">
+                      {comp.price != null ? formatInr(comp.price) : "Price on request"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">No component breakdown available.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {hasHighlightedPackage && !packageSummary && attachedTier && (
+        <div className="p-3.5 rounded-xl border bg-gradient-to-r from-accent-subtle/90 via-primary-subtle/40 to-muted/40 border-accent/90 space-y-2.5 shadow-2xs">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-primary text-accent flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs mt-0.5">
+                <Gift className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-dark bg-primary-subtle/90 px-2 py-0.5 rounded-md inline-block">
+                  Attached Pricing Tier
+                </span>
+                <h4 className="font-serif font-bold text-sm text-foreground mt-1 break-words">
+                  {attachedTier.name}
+                </h4>
+                {attachedTier.description && (
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                    {attachedTier.description}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="text-left sm:text-right bg-card px-3 py-1.5 rounded-xl border border-accent/30 shadow-2xs shrink-0">
+              <span className="text-[9px] uppercase font-bold text-muted-foreground block">
+                Selected Package Value
+              </span>
+              <span className="font-serif font-extrabold text-sm sm:text-base text-primary-dark">
+                {attachedTier.price != null ? formatInr(attachedTier.price) : "Custom Quote"}
+              </span>
+            </div>
+          </div>
+
+          {(attachedTier.features ?? []).length > 0 && (
+            <div className="pt-2 border-t border-accent/40 text-xs">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider block mb-1.5">
+                Package Inclusions:
+              </span>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-foreground">
+                {(attachedTier.features ?? []).map((feat, idx) => (
+                  <li key={`${attachedTier.id}_feat_${idx}`} className="flex items-start gap-1.5 min-w-0">
+                    <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                    <span className="min-w-0 break-words">{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 pt-1">
         {lead.event_type && (
@@ -464,7 +610,7 @@ function VendorLeadCard({
 
         {(lead.request_messages ?? []).length > 0 ? (
           <div className="space-y-2">
-            {lead.request_messages.map((msg: any) => {
+            {lead.request_messages.map((msg) => {
               const isCustomer = msg.sender_id === lead.customer_id;
               return (
                 <div
