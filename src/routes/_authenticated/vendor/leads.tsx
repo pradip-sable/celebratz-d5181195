@@ -1,12 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getVendorLeads } from "@/lib/vendor.functions";
 import { updateRequestStatus, sendRequestMessage } from "@/lib/dashboard.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { VendorShell } from "@/components/VendorShell";
 import {
   Loader2,
@@ -18,6 +25,7 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
+  Inbox,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/leads")({
@@ -48,6 +56,7 @@ function VendorLeads() {
   const sendReply = useServerFn(sendRequestMessage);
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("all");
+  const [listingFilter, setListingFilter] = useState("all");
 
   const { data, isLoading } = useQuery({ queryKey: ["vendor-leads"], queryFn: () => fetchLeads() });
 
@@ -73,6 +82,48 @@ function VendorLeads() {
     onError: (e: any) => toast.error(e?.message ?? "Could not send reply"),
   });
 
+  const allLeads = data?.leads ?? [];
+
+  const listingOptions = useMemo(() => {
+    const map = new Map<string, { id: string; title: string; count: number }>();
+    for (const lead of allLeads) {
+      const listingId = lead.listing?.id;
+      if (!listingId) continue;
+      const existing = map.get(listingId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(listingId, {
+          id: listingId,
+          title: lead.listing?.title || "Listing",
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [allLeads]);
+
+  const statusCounts = useMemo(() => {
+    const counts = {
+      all: allLeads.length,
+      new: 0,
+      accepted: 0,
+      declined: 0,
+      closed: 0,
+    };
+    for (const lead of allLeads) {
+      if (
+        lead.status === "new" ||
+        lead.status === "accepted" ||
+        lead.status === "declined" ||
+        lead.status === "closed"
+      ) {
+        counts[lead.status] += 1;
+      }
+    }
+    return counts;
+  }, [allLeads]);
+
   if (isLoading) {
     return (
       <div className="flex justify-center py-24">
@@ -93,40 +144,110 @@ function VendorLeads() {
     );
   }
 
-  const leads = data.leads.filter((l: any) => filter === "all" || l.status === filter);
+  const leads = allLeads.filter((l: any) => {
+    const matchesStatus = filter === "all" || l.status === filter;
+    const matchesListing = listingFilter === "all" || l.listing?.id === listingFilter;
+    return matchesStatus && matchesListing;
+  });
+
+  const pendingLeadsCount = statusCounts.new ?? 0;
 
   return (
     <VendorShell>
       <div className="space-y-4">
-        <div>
-          <h2 className="font-serif font-bold text-xl text-foreground">Leads & enquiries</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Accept a lead to unlock the review request after the event date, or decline to keep your pipeline clean.
-          </p>
-        </div>
+        {/* Header & Filter Controls Bar */}
+        <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h2 className="font-serif font-bold text-xl text-foreground flex items-center gap-2 flex-wrap">
+                <span>Client Inquiries &amp; Booking Requests</span>
+                {pendingLeadsCount > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
+                    {pendingLeadsCount} Pending Action
+                  </span>
+                )}
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Accept a lead to unlock the review request after the event date, or decline to keep your pipeline clean.
+              </p>
+            </div>
 
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              onClick={() => setFilter(f.value)}
-              className={`rounded-full border px-3 py-1.5 text-sm transition-colors cursor-pointer ${
-                filter === f.value ? "border-primary bg-primary/10 text-primary font-semibold" : "border-border/60 text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+            {/* Listing / Service Selector Filter */}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <label htmlFor="lead-listing-filter" className="text-xs font-semibold text-muted-foreground shrink-0">
+                Filter by Listing:
+              </label>
+              <Select value={listingFilter} onValueChange={setListingFilter}>
+                <SelectTrigger
+                  id="lead-listing-filter"
+                  className="w-full sm:w-64 rounded-xl border-border bg-muted/40 text-xs font-medium text-foreground"
+                >
+                  <SelectValue placeholder="All Listings & Services" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    All Listings &amp; Services ({allLeads.length} {allLeads.length === 1 ? "lead" : "leads"})
+                  </SelectItem>
+                  {listingOptions.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.title} ({item.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Status Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle">
+            <span className="text-xs font-bold text-muted-foreground mr-1">Status:</span>
+            {FILTERS.map((f) => {
+              const count = statusCounts[f.value as keyof typeof statusCounts] ?? 0;
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  onClick={() => setFilter(f.value)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    filter === f.value
+                      ? "bg-primary-dark text-primary-foreground shadow-2xs"
+                      : "bg-muted text-foreground hover:bg-muted/80"
+                  }`}
+                >
+                  <span>{f.label}</span>
+                  <span className="text-[10px] opacity-80">({count})</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {leads.length === 0 ? (
-          <p className="mt-10 text-center text-sm text-muted-foreground">No leads in this view yet.</p>
+          <div className="bg-card rounded-2xl border border-border p-12 text-center text-xs text-muted-foreground space-y-2">
+            <Inbox className="w-8 h-8 text-muted-foreground mx-auto" />
+            <p className="font-semibold text-foreground text-sm">No inquiries match the selected filter.</p>
+            {filter !== "all" || listingFilter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setListingFilter("all");
+                }}
+                className="text-primary font-bold underline cursor-pointer"
+              >
+                Clear filters to view all {allLeads.length} inquiries
+              </button>
+            ) : (
+              <p>No leads received yet.</p>
+            )}
+          </div>
         ) : (
           <div className="space-y-4">
             {leads.map((lead: any) => (
               <VendorLeadCard
                 key={lead.id}
                 lead={lead}
+                vendorBusinessName={data.vendor?.business_name}
                 onUpdateStatus={(status, note) =>
                   statusMutation.mutate({ requestId: lead.id, status, note: note || undefined })
                 }
@@ -146,6 +267,7 @@ function VendorLeads() {
 
 interface VendorLeadCardProps {
   lead: any;
+  vendorBusinessName?: string | null | undefined;
   onUpdateStatus: (status: "accepted" | "declined" | "closed", note?: string) => void;
   onSendReply: (body: string, reset: () => void) => void;
   isUpdating: boolean;
@@ -154,6 +276,7 @@ interface VendorLeadCardProps {
 
 function VendorLeadCard({
   lead,
+  vendorBusinessName,
   onUpdateStatus,
   onSendReply,
   isUpdating,
@@ -163,6 +286,16 @@ function VendorLeadCard({
   const [replyText, setReplyText] = useState("");
 
   const title = lead.listing?.title || lead.package?.name || "Booking Request";
+  const rawDigits = lead.phone_snapshot ? String(lead.phone_snapshot).replace(/\D/g, "") : "";
+  const cleanDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
+  const waContext = lead.package?.name
+    ? ` (${lead.package.name} package)`
+    : lead.tier?.name
+      ? ` (${lead.tier.name} tier)`
+      : "";
+  const waMessage = encodeURIComponent(
+    `Hello ${lead.customer_name || "there"}, this is ${vendorBusinessName || "us"} regarding your Celebratz request for ${lead.event_type || "your celebration"}${lead.event_date ? ` on ${lead.event_date}` : ""}${waContext}. We have accepted your request and would love to coordinate next steps with you!`,
+  );
 
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-xs space-y-4">
@@ -284,7 +417,33 @@ function VendorLeadCard({
       )}
 
       {lead.status === "accepted" && (
-        <div className="pt-2">
+        <div className="flex items-center justify-between flex-wrap gap-2 pt-3 border-t border-border-subtle">
+          <div className="flex items-center gap-2 flex-wrap">
+            {lead.phone_snapshot && (
+              <a
+                href={`tel:${lead.phone_snapshot}`}
+                className="px-3.5 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors border border-border cursor-pointer"
+              >
+                <Phone className="w-3.5 h-3.5 text-primary" />
+                <span>Call Client ({lead.phone_snapshot})</span>
+              </a>
+            )}
+            {cleanDigits && (
+              <a
+                href={`https://wa.me/91${cleanDigits}?text=${waMessage}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 bg-success hover:bg-success/90 text-success-foreground rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Chat on WhatsApp</span>
+              </a>
+            )}
+            {!lead.phone_snapshot && !cleanDigits && (
+              <span className="text-xs text-muted-foreground">No customer phone available</span>
+            )}
+          </div>
+
           <Button
             size="sm"
             variant="outline"

@@ -51,7 +51,7 @@ export function VendorShell({ children }: VendorShellProps) {
   const businessName = vendor?.business_name || "Vendor Management Studio";
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 pb-24 md:py-12 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 py-8 pb-24 md:py-12 space-y-6">
       {/* Vendor Top Banner */}
       <div className="bg-primary-dark text-primary-foreground rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -127,14 +127,14 @@ export function VendorShell({ children }: VendorShellProps) {
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            📅 Availability Calendar
+            📅 Availability Calendar (Tap-to-Toggle)
           </Link>
         ) : (
           <span
             title="Create a listing first to manage availability"
             className="px-4 py-2.5 rounded-xl text-muted-foreground/60 opacity-60 cursor-not-allowed select-none"
           >
-            📅 Availability Calendar
+            📅 Availability Calendar (Tap-to-Toggle)
           </span>
         )}
 
