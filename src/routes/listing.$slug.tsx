@@ -520,7 +520,7 @@ function ListingPage() {
             <div className="mt-6 border-t border-border/40 pt-5 text-sm">
               {listing.vendors && (
                 <div className="mb-4">
-                  <h3 className="font-medium">Vendor</h3>
+                  <h3 className="font-serif font-medium">Vendor</h3>
                   <p className="mt-1 font-serif text-lg font-semibold">{listing.vendors.business_name}</p>
                   {listing.vendors.about && (
                     <p className="mt-2 text-muted-foreground">{listing.vendors.about}</p>
