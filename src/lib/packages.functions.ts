@@ -306,7 +306,7 @@ export const getMyPackages = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
       context.supabase
         .from("listings")
-        .select("id, title, price_from, price_unit, status, categories(name), listing_tiers(id, name, price, is_active)")
+        .select("id, title, price_from, price_unit, status, last_edited_at, categories(name), listing_tiers(id, name, description, price, features, sort_order, is_active)")
         .eq("vendor_id", vendor.id)
         .eq("status", "live")
         .order("title"),

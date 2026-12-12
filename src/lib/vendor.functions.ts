@@ -1,6 +1,30 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { computePackagePrice, effectiveListingPrice } from "@/lib/pricing";
+
+type LeadTier = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  features: string[];
+};
+
+type PackageSummaryComponent = {
+  listing_id: string;
+  title: string;
+  category_name: string | null;
+  category_slug: string | null;
+  price: number | null;
+};
+
+type PackageSummary = {
+  components: PackageSummaryComponent[];
+  base: number;
+  discount: number;
+  total: number;
+};
 
 export const getVendorFormOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -380,7 +404,7 @@ export const getVendorLeads = createServerFn({ method: "GET" })
     const { data: leads, error } = await context.supabase
       .from("requests")
       .select(
-        "*, listing:listings(id, title, slug), package:packages(name), tier:listing_tiers(name), request_messages(id, sender_id, body, created_at)"
+        "*, listing:listings(id, title, slug), package:packages(id, name, discount_type, discount_value, package_listings(listing:listings(id, title, price_from, price_unit, categories(name, slug), listing_tiers(id, name, price, is_active)))), tier:listing_tiers(id, name, description, price, features), request_messages(id, sender_id, body, created_at)"
       )
       .eq("vendor_id", vendor.id)
       .order("created_at", { ascending: false })
@@ -399,10 +423,49 @@ export const getVendorLeads = createServerFn({ method: "GET" })
 
     return {
       vendor,
-      leads: (leads ?? []).map((l) => ({
-        ...l,
-        customer_name: l.customer_id ? nameById[l.customer_id] ?? null : null,
-      })),
+      leads: (leads ?? []).map((l) => {
+        const tier: LeadTier | null = l.tier
+          ? {
+              id: l.tier.id,
+              name: l.tier.name,
+              description: l.tier.description,
+              price: l.tier.price,
+              features: l.tier.features ?? [],
+            }
+          : null;
+
+        let package_summary: PackageSummary | null = null;
+        if (l.package) {
+          const packageListings = (l.package.package_listings ?? []).flatMap((packageListing) =>
+            packageListing.listing ? [packageListing.listing] : [],
+          );
+          const components: PackageSummaryComponent[] = packageListings.map((listing) => ({
+            listing_id: listing.id,
+            title: listing.title,
+            category_name: listing.categories?.name ?? null,
+            category_slug: listing.categories?.slug ?? null,
+            price: effectiveListingPrice(listing),
+          }));
+          const pricing = computePackagePrice(
+            packageListings,
+            l.package.discount_type,
+            l.package.discount_value,
+          );
+          package_summary = {
+            components,
+            base: pricing.base,
+            discount: pricing.discount,
+            total: pricing.total,
+          };
+        }
+
+        return {
+          ...l,
+          tier,
+          package_summary,
+          customer_name: l.customer_id ? nameById[l.customer_id] ?? null : null,
+        };
+      }),
     };
   });
 
