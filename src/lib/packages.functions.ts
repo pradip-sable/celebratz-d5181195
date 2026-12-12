@@ -293,9 +293,9 @@ export const getMyPackages = createServerFn({ method: "GET" })
       .select("id, business_name, status")
       .eq("owner_id", context.userId)
       .maybeSingle();
-    if (!vendor) return { vendor: null, packages: [], liveListings: [] };
+    if (!vendor) return { vendor: null, packages: [], liveListings: [], vendorListings: [] };
 
-    const [{ data: packages, error: pkgError }, { data: liveListings, error: listError }] = await Promise.all([
+    const [{ data: packages, error: pkgError }, { data: liveListings, error: listError }, { data: vendorListings, error: vendorListingsError }] = await Promise.all([
       context.supabase
         .from("packages")
         .select(
@@ -310,9 +310,16 @@ export const getMyPackages = createServerFn({ method: "GET" })
         .eq("vendor_id", vendor.id)
         .eq("status", "live")
         .order("title"),
+      context.supabase
+        .from("listings")
+        .select("id, title, status, last_edited_at, price_from, price_unit, categories(name), listing_tiers(id, name, description, price, features, sort_order, is_active)")
+        .eq("vendor_id", vendor.id)
+        .in("status", ["draft", "pending", "live", "paused"])
+        .order("title"),
     ]);
     if (pkgError) throw pkgError;
     if (listError) throw listError;
+    if (vendorListingsError) throw vendorListingsError;
 
     return {
       vendor,
@@ -321,6 +328,7 @@ export const getMyPackages = createServerFn({ method: "GET" })
         components: (pkg.package_listings ?? []).map((pl: any) => pl.listing).filter(Boolean),
       })),
       liveListings: liveListings ?? [],
+      vendorListings: vendorListings ?? [],
     };
   });
 

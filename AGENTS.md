@@ -44,6 +44,7 @@ session:
   enforced by a trigger on `public.requests`.
 - Public listing/package reads use the approved-only `vendors_public` view for
   non-contact vendor details, avoiding the protected `vendors` table.
+- Platform edit restrictions use authenticated settings reads and admin-only writes in `settings.functions.ts`; `consume_edit_slot` remains the owner-checked timestamp authority even when restrictions are disabled.
 
 ### Design system — use existing tokens, don't hardcode
 Colors are semantic CSS variables in the global stylesheet (`bg-primary`,

@@ -14,6 +14,11 @@ function withFixedNow(callback) {
 }
 
 describe("getEditLockStatus", () => {
+  test("allows recent edits when the platform restriction is disabled", () => {
+    const status = withFixedNow(() => getEditLockStatus("2026-12-06T11:59:00.000Z", "live", false));
+    expect(status).toEqual({ locked: false, nextEditAt: null, remainingMs: 0, label: "Editing available now" });
+  });
+
   test("locks an item edited within the previous 24 hours", () => {
     const status = withFixedNow(() => getEditLockStatus("2026-12-05T17:12:00.000Z"));
 

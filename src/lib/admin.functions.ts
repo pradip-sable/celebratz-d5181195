@@ -16,7 +16,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
 
-    const [{ data: vendors }, { data: listings }, { data: requests }, { data: reviews }, { data: packages }, { data: categories }] =
+    const [{ data: vendors }, { data: listings }, { data: requests }, { data: reviews }, { data: packages }, { data: categories }, { data: recentlyEdited, error: recentlyEditedError }] =
       await Promise.all([
         context.supabase
           .from("vendors")
@@ -44,7 +44,15 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .from("categories")
           .select("id, slug, name, description, default_pricing_unit, sort_order, is_active")
           .order("sort_order", { ascending: true }),
+        context.supabase
+          .from("listings")
+          .select("id, title, slug, category:categories(name), vendor:vendors(business_name), last_edited_at")
+          .eq("status", "live")
+          .gte("last_edited_at", new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+          .order("last_edited_at", { ascending: false })
+          .limit(50),
       ]);
+    if (recentlyEditedError) throw recentlyEditedError;
 
     return {
       vendors: vendors ?? [],
@@ -52,6 +60,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       requests: requests ?? [],
       reviews: reviews ?? [],
       categories: categories ?? [],
+      recentlyEdited: recentlyEdited ?? [],
       packages: (packages ?? []).map((pkg: any) => ({
         ...pkg,
         components: (pkg.package_listings ?? []).map((pl: any) => pl.listing).filter(Boolean),

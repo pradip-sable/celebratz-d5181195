@@ -99,6 +99,13 @@
       "when": 1796804057324,
       "tag": "0013_preserve_edit_slot_update_result",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797080163094,
+      "tag": "0014_platform_edit_restriction_setting",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,7 @@ export function formatInr(value: number | null | undefined) {
 export function getEditLockStatus(
   lastEditedAt: string | null | undefined,
   status?: string,
+  enabled = true,
 ): { locked: boolean; nextEditAt: string | null; remainingMs: number; label: string } {
   const availableNow = {
     locked: false,
@@ -26,7 +27,7 @@ export function getEditLockStatus(
     remainingMs: 0,
     label: "Editing available now",
   };
-  if (status === "rejected" || !lastEditedAt) return availableNow;
+  if (!enabled || status === "rejected" || !lastEditedAt) return availableNow;
 
   const lastEditedMs = Date.parse(lastEditedAt);
   if (!Number.isFinite(lastEditedMs)) return availableNow;
