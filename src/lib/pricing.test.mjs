@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getEditLockStatus } from "./pricing.ts";
+import { computePackagePrice, effectiveListingPrice, getEditLockStatus, tierCount } from "./pricing.ts";
 
 const FIXED_NOW = Date.parse("2026-12-06T12:00:00.000Z");
 
@@ -52,5 +52,37 @@ describe("getEditLockStatus", () => {
     expect(status.locked).toBe(false);
     expect(status.nextEditAt).toBeNull();
     expect(status.remainingMs).toBe(0);
+  });
+});
+
+describe("single-tier pricing", () => {
+  test("one active tier supplies the listing price and tier count", () => {
+    const listing = {
+      price_from: 10000,
+      listing_tiers: [{ price: 7500, is_active: true }],
+    };
+
+    expect(effectiveListingPrice(listing)).toBe(7500);
+    expect(tierCount(listing)).toBe(1);
+  });
+
+  test("no active tiers falls back to flat pricing", () => {
+    const listing = {
+      price_from: 10000,
+      listing_tiers: [{ price: 7500, is_active: false }],
+    };
+
+    expect(effectiveListingPrice(listing)).toBe(10000);
+    expect(tierCount(listing)).toBe(0);
+  });
+
+  test("package totals use a component's single active tier", () => {
+    const result = computePackagePrice(
+      [{ price_from: 10000, listing_tiers: [{ price: 7500, is_active: true }] }],
+      "percentage",
+      10,
+    );
+
+    expect(result).toMatchObject({ base: 7500, discount: 750, total: 6750 });
   });
 });

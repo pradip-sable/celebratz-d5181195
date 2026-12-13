@@ -157,9 +157,6 @@ export const createListing = createServerFn({ method: "POST" })
         )
         .default([]),
     })
-      .refine((d) => d.tiers.length === 0 || d.tiers.length >= 2, {
-        message: "Package Tiers need at least 2 tiers — leave the section empty for flat pricing",
-      })
       .parse(data)
   )
   .handler(async ({ context, data }) => {

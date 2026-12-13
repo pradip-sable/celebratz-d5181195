@@ -12,7 +12,7 @@ mock.module("@tanstack/react-start", () => ({
 }));
 mock.module("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 const { getPlatformSettings, setEditRestriction } = await import("./settings.functions.ts");
-const { getAdminOverview } = await import("./admin.functions.ts");
+const { getAdminOverview, setListingStatusAdmin, setPackageStatusAdmin } = await import("./admin.functions.ts");
 const { getMyPackages } = await import("./packages.functions.ts");
 
 function client(results, admin = true) {
@@ -23,7 +23,7 @@ function client(results, admin = true) {
     from(table) {
       const result = results.shift();
       const query = { then: (resolve, reject) => Promise.resolve(result).then(resolve, reject) };
-      for (const method of ["select", "eq", "gte", "order", "limit", "in", "upsert", "maybeSingle", "single"]) {
+      for (const method of ["select", "eq", "gte", "order", "limit", "in", "upsert", "update", "delete", "insert", "maybeSingle", "single"]) {
         query[method] = (...args) => { calls.push({ table, method, args }); return query; };
       }
       return query;
@@ -63,11 +63,24 @@ test("admin recent edits query selects only live recent rows newest first with a
   expect(Math.abs(Date.parse(cutoff) - (Date.now() - 7 * 86400000))).toBeLessThan(1000);
 });
 
-test("vendor tier listings include only draft pending live and paused while liveListings stays live-only", async () => {
+test("vendor tier listings include rejected listings and reasons while liveListings stays live-only", async () => {
   const supabase = client([{ data: { id: "vendor" } }, ...Array.from({ length: 3 }, () => ({ data: [], error: null }))]);
   const result = await getMyPackages({ context: { supabase, userId: "user" } });
   expect(result.vendorListings).toEqual([]);
   expect(result.liveListings).toEqual([]);
-  expect(supabase.calls).toContainEqual({ table: "listings", method: "in", args: ["status", ["draft", "pending", "live", "paused"]] });
+  expect(supabase.calls).toContainEqual({ table: "listings", method: "in", args: ["status", ["draft", "pending", "live", "paused", "rejected"]] });
   expect(supabase.calls).toContainEqual({ table: "listings", method: "eq", args: ["status", "live"] });
+  expect(supabase.calls.some((call) => call.table === "listings" && call.method === "select" && call.args[0].includes("rejection_reason"))).toBe(true);
+});
+
+test("admin moves a rejected listing to pending and clears its rejection reason", async () => {
+  const supabase = client([{ data: null, error: null }]);
+  await setListingStatusAdmin({ context: { supabase, userId: "admin" }, data: { listingId: crypto.randomUUID(), status: "pending" } });
+  expect(supabase.calls).toContainEqual({ table: "listings", method: "update", args: [{ status: "pending", rejection_reason: null }] });
+});
+
+test("admin moves a rejected package to live and clears its rejection reason", async () => {
+  const supabase = client([{ data: null, error: null }]);
+  await setPackageStatusAdmin({ context: { supabase, userId: "admin" }, data: { packageId: crypto.randomUUID(), status: "live" } });
+  expect(supabase.calls).toContainEqual({ table: "packages", method: "update", args: [{ status: "live", rejection_reason: null }] });
 });

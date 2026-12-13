@@ -312,9 +312,9 @@ export const getMyPackages = createServerFn({ method: "GET" })
         .order("title"),
       context.supabase
         .from("listings")
-        .select("id, title, status, last_edited_at, price_from, price_unit, categories(name), listing_tiers(id, name, description, price, features, sort_order, is_active)")
+        .select("id, title, status, rejection_reason, last_edited_at, price_from, price_unit, categories(name), listing_tiers(id, name, description, price, features, sort_order, is_active)")
         .eq("vendor_id", vendor.id)
-        .in("status", ["draft", "pending", "live", "paused"])
+        .in("status", ["draft", "pending", "live", "paused", "rejected"])
         .order("title"),
     ]);
     if (pkgError) throw pkgError;

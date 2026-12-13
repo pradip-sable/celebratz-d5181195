@@ -1,5 +1,6 @@
 # Task roadmap
 
-- [x] Add admin-controlled platform edit restriction and preserve ownership/timestamp protection.
-- [x] Add authenticated settings functions, recent admin edits, and vendor tier-tab listings.
-- [x] Verify 11 focused tests, live admin reads and anonymous denial, applied policies/function definition, and TypeScript. Live vendor edits and setting toggles were not exercised.
+- [x] Resubmit rejected listings on vendor save and confirm rejected status edits bypass the edit lock.
+- [x] Allow zero, one, or many active tiers across validation, database triggers, and pricing.
+- [x] Include rejected listings and rejection reasons in vendor package-management data.
+- [x] Verify 19 focused tests, TypeScript, preview build, and live single-tier request/pricing behavior.

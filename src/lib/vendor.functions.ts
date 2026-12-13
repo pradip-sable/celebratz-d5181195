@@ -200,9 +200,6 @@ export const updateListing = createServerFn({ method: "POST" })
         event_type_ids: z.array(z.string().uuid()).min(1),
         tiers: z.array(tierInput).default([]),
       })
-      .refine((d) => d.tiers.length === 0 || d.tiers.length >= 2, {
-        message: "Package Tiers need at least 2 tiers — leave the section empty for flat pricing",
-      })
       .parse(data),
   )
   .handler(async ({ context, data }) => {
@@ -262,7 +259,8 @@ export const updateListing = createServerFn({ method: "POST" })
         JSON.stringify(nextTiers.map(({ id: _id, sort_order: _sortOrder, ...rest }) => rest));
 
 
-    const nextStatus = existing.status === "live" && materialEdit ? "pending" : existing.status;
+    const resubmitted = existing.status === "rejected";
+    const nextStatus = resubmitted ? "pending" : existing.status === "live" && materialEdit ? "pending" : existing.status;
 
     const { error } = await context.supabase
       .from("listings")
@@ -334,7 +332,12 @@ export const updateListing = createServerFn({ method: "POST" })
     }
 
 
-    return { ok: true, status: nextStatus, sentBackToReview: nextStatus === "pending" && existing.status === "live" };
+    return {
+      ok: true,
+      status: nextStatus,
+      sentBackToReview: nextStatus === "pending" && existing.status === "live",
+      resubmitted,
+    };
   });
 
 

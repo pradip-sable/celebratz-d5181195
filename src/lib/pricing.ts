@@ -71,13 +71,12 @@ export function effectiveListingPrice(listing: {
   listing_tiers?: TierLike[] | null;
 }): number | null {
   const tiers = activeTiers(listing.listing_tiers);
-  if (tiers.length >= 2) return Number(tiers[0]!.price ?? 0);
+  if (tiers.length >= 1) return Number(tiers[0]!.price ?? 0);
   return listing.price_from == null ? null : Number(listing.price_from);
 }
 
 export function tierCount(listing: { listing_tiers?: TierLike[] | null }) {
-  const tiers = activeTiers(listing.listing_tiers);
-  return tiers.length >= 2 ? tiers.length : 0;
+  return activeTiers(listing.listing_tiers).length;
 }
 
 export type DiscountType = "fixed_amount" | "percentage";
