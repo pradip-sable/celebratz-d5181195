@@ -1,0 +1,3 @@
+DROP POLICY "Authenticated users can read platform settings" ON public.platform_settings;
+CREATE POLICY "Authenticated users can read public platform settings" ON public.platform_settings FOR SELECT TO authenticated USING (key IN ('edit_restriction_enabled'));
+CREATE POLICY "Admins can read all platform settings" ON public.platform_settings FOR SELECT TO authenticated USING ((select public.has_role((select auth.uid()), 'admin')));
