@@ -185,7 +185,7 @@ export const getPackageAvailabilityForDate = createServerFn({ method: "GET" })
     return { date: data.date, statuses };
   });
 
-/** Public: one live package, with per-component availability for the next 60 days. */
+/** Public: one live package, with per-component availability through month +12. */
 export const getPackageBySlug = createServerFn({ method: "GET" })
   .inputValidator((data) => z.object({ slug: z.string() }).parse(data))
   .handler(async ({ data }) => {
@@ -213,8 +213,9 @@ export const getPackageBySlug = createServerFn({ method: "GET" })
       .map((pl: any) => pl.listing)
       .filter((l: any) => l && l.status === "live");
 
-    const today = new Date().toISOString().slice(0, 10);
-    const horizon = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 13, 0)).toISOString().slice(0, 10);
 
     const componentAvailability: { listing_id: string; availability_updated_at: string | null; states: Record<string, string> }[] = [];
     for (const component of components) {
@@ -223,7 +224,9 @@ export const getPackageBySlug = createServerFn({ method: "GET" })
         .select("date, state")
         .eq("listing_id", component.id)
         .gte("date", today)
-        .lte("date", horizon);
+        .lte("date", horizon)
+        // Per-listing query: fewer than 400 unique dates, below the API cap.
+        .limit(1000);
       if (availError) throw availError;
       componentAvailability.push({
         listing_id: component.id,

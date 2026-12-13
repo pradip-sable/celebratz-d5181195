@@ -167,13 +167,18 @@ export const getListingBySlug = createServerFn({ method: "GET" })
           }
         : null;
 
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 13, 0)).toISOString().slice(0, 10);
     const { data: availability, error: availError } = await supabase
       .from("availability")
       .select("date, state")
       .eq("listing_id", listing.id)
-      .gte("date", new Date().toISOString().split("T")[0])
-      .lte("date", new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split("T")[0])
-      .order("date", { ascending: true });
+      .gte("date", today)
+      .lte("date", horizon)
+      .order("date", { ascending: true })
+      // One row per listing/date; this range has fewer than 400 dates.
+      .limit(1000);
 
     if (availError) throw availError;
 
