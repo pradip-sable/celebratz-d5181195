@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MapPin,
   Mail,
@@ -24,15 +24,17 @@ import {
   X,
   ExternalLink,
 } from "lucide-react";
-import { format, differenceInDays, addDays } from "date-fns";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import { getListingBySlug } from "@/lib/listings.functions";
 import { getPackagesForListing } from "@/lib/packages.functions";
 import { toggleWishlist, getWishlist } from "@/lib/engagement.functions";
 import { useComparison, toggleComparisonId } from "@/hooks/useComparison";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
+import { AvailabilityMonthGrid } from "@/components/AvailabilityMonthGrid";
+import { getDaysAgoText } from "@/components/ListingCard";
 import { PackageCard } from "@/components/PackageCard";
-import { effectiveListingPrice, formatInr, unitLabel } from "@/lib/pricing";
+import { effectiveListingPrice, formatInr, unitLabel, type AvailabilityState } from "@/lib/pricing";
 import { resolveMediaUrl } from "@/lib/media-url";
 
 
@@ -74,9 +76,25 @@ function ListingPage() {
 
   const eventTypes = listing.listing_event_types?.map((et: any) => et.event_types?.name).filter(Boolean) ?? [];
 
-  const stale = listing.availability_updated_at
-    ? differenceInDays(new Date(), new Date(listing.availability_updated_at)) > 30
-    : true;
+  const { text: availabilityUpdatedText, isStale: stale } = getDaysAgoText(
+    listing.availability_updated_at,
+  );
+
+  const availabilityStateMap = useMemo(() => {
+    const map = new Map<string, AvailabilityState>();
+    for (const row of availability as Array<{ date: string; state: string }>) {
+      map.set(
+        row.date,
+        row.state === "booked" || row.state === "tentative" ? row.state : "available",
+      );
+    }
+    return map;
+  }, [availability]);
+
+  const getListingDateState = useCallback(
+    (dateKey: string): AvailabilityState => availabilityStateMap.get(dateKey) ?? "available",
+    [availabilityStateMap],
+  );
 
   const tiers = ((listing as any).listing_tiers ?? [])
     .filter((tier: any) => tier.is_active !== false)
@@ -428,12 +446,12 @@ function ListingPage() {
 
             {/* Availability */}
             <div className="mt-8 rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif text-lg font-semibold">Availability</h2>
                 {listing.availability_updated_at && !stale && (
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock className="h-3.5 w-3.5" />
-                    Updated {differenceInDays(new Date(), new Date(listing.availability_updated_at))} days ago
+                    {availabilityUpdatedText}
                   </span>
                 )}
               </div>
@@ -443,7 +461,7 @@ function ListingPage() {
                   <p>This calendar has not been updated recently. Please check availability directly with the vendor.</p>
                 </div>
               ) : (
-                <AvailabilityCalendar availability={availability} />
+                <AvailabilityMonthGrid getDateState={getListingDateState} />
               )}
             </div>
 
@@ -790,62 +808,6 @@ function ListingPage() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function AvailabilityCalendar({ availability }: { availability: any[] }) {
-  const today = new Date();
-  const [monthOffset, setMonthOffset] = useState(0);
-  const start = addDays(today, monthOffset * 30);
-  const days = Array.from({ length: 30 }, (_, i) => addDays(start, i));
-
-  const stateMap = availability.reduce((acc: Record<string, string>, cur: any) => {
-    acc[cur.date] = cur.state;
-    return acc;
-  }, {});
-
-  return (
-    <div className="mt-4">
-      <div className="mb-3 flex items-center justify-between">
-        <button onClick={() => setMonthOffset((o) => o - 1)} className="rounded-lg p-1 hover:bg-muted cursor-pointer transition-colors" aria-label="Previous month">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <span className="text-sm font-medium">{format(start, "MMMM yyyy")}</span>
-        <button onClick={() => setMonthOffset((o) => o + 1)} className="rounded-lg p-1 hover:bg-muted cursor-pointer transition-colors" aria-label="Next month">
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-xs">
-        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
-          <div key={d} className="py-1 font-medium text-muted-foreground">{d}</div>
-        ))}
-        {days.map((day) => {
-          const dateKey = format(day, "yyyy-MM-dd");
-          const state = stateMap[dateKey] ?? "available";
-          const color =
-            state === "booked"
-              ? "bg-destructive/15 text-destructive"
-              : state === "tentative"
-              ? "bg-warning/15 text-warning"
-              : "bg-success/15 text-success";
-          return (
-            <div
-              key={dateKey}
-              className={`flex flex-col items-center justify-center rounded-lg py-2 text-xs font-medium ${color}`}
-              title={`${format(day, "dd MMM")}: ${state}`}
-            >
-              <span>{format(day, "d")}</span>
-              <span className="mt-0.5 text-[10px] capitalize">{state}</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-4 flex items-center gap-4 text-xs">
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-success" /> Available</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-warning" /> Tentative</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-destructive" /> Booked</span>
-      </div>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { addDays, format } from "date-fns";
-import { AlertCircle, ChevronLeft, ChevronRight, Gift, Star } from "lucide-react";
+import { useCallback, useState } from "react";
+import { AlertCircle, ChevronLeft, Gift, Star } from "lucide-react";
+import { AvailabilityMonthGrid } from "@/components/AvailabilityMonthGrid";
 import { getPackageBySlug } from "@/lib/packages.functions";
 import {
   computePackagePrice,
@@ -12,6 +12,7 @@ import {
   rollupRatings,
   tierCount,
   unitLabel,
+  type AvailabilityState,
 } from "@/lib/pricing";
 import { resolveMediaUrl } from "@/lib/media-url";
 
@@ -66,6 +67,12 @@ function PackageDetail() {
     : components.flatMap((c: any) => (c.listing_media ?? []).map((m: any) => m.storage_path));
   const gallery: string[] = rawGallery.map(resolveMediaUrl).filter(Boolean) as string[];
   const [activeImage, setActiveImage] = useState(0);
+
+  const getPackageDateState = useCallback(
+    (dateKey: string): AvailabilityState =>
+      derivePackageAvailability(componentAvailability, dateKey),
+    [componentAvailability],
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-28 pt-4 md:pb-12 md:pt-8">
@@ -157,7 +164,10 @@ function PackageDetail() {
             <p className="mt-1 text-sm text-muted-foreground">
               Derived from each included service's own calendar — the package is only available when every service is.
             </p>
-            <DerivedCalendar componentAvailability={componentAvailability} />
+            <AvailabilityMonthGrid getDateState={getPackageDateState} showUnknownLegend />
+            <p className="mt-3 text-xs text-muted-foreground">
+              "Check" means one of the included services hasn't updated its calendar in over 30 days — confirm with the vendor.
+            </p>
           </section>
         </div>
 
@@ -210,49 +220,6 @@ function PackageDetail() {
           </div>
         </aside>
       </div>
-    </div>
-  );
-}
-
-function DerivedCalendar({ componentAvailability }: { componentAvailability: any[] }) {
-  const [offset, setOffset] = useState(0);
-  const start = addDays(new Date(), offset * 30);
-  const days = Array.from({ length: 30 }, (_, i) => addDays(start, i));
-
-  return (
-    <div className="mt-4">
-      <div className="mb-3 flex items-center justify-between">
-        <button onClick={() => setOffset((o) => o - 1)} className="rounded-lg p-1 hover:bg-muted">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <span className="text-sm font-medium">{format(start, "MMMM yyyy")}</span>
-        <button onClick={() => setOffset((o) => o + 1)} className="rounded-lg p-1 hover:bg-muted">
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-xs">
-        {days.map((day) => {
-          const key = format(day, "yyyy-MM-dd");
-          const state = derivePackageAvailability(componentAvailability, key);
-          const color =
-            state === "booked"
-              ? "bg-rose-100 text-rose-700"
-              : state === "tentative"
-                ? "bg-amber-100 text-amber-700"
-                : state === "available"
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-muted text-muted-foreground";
-          return (
-            <div key={key} className={`flex flex-col items-center rounded-lg py-2 font-medium ${color}`}>
-              <span>{format(day, "d")}</span>
-              <span className="mt-0.5 text-[10px]">{state === "unknown" ? "Check" : state}</span>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        "Check" means one of the included services hasn't updated its calendar in over 30 days — confirm with the vendor.
-      </p>
     </div>
   );
 }
