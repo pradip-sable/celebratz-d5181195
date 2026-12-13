@@ -52,6 +52,7 @@ export interface PackageFormProps {
   lastEditedAt?: string | null | undefined;
   rejectionReason?: string | null | undefined;
   isSubmitting?: boolean;
+  editRestrictionEnabled?: boolean;
   onSubmit: (data: {
     name: string;
     description: string;
@@ -70,6 +71,7 @@ export const PackageForm: React.FC<PackageFormProps> = ({
   lastEditedAt,
   rejectionReason,
   isSubmitting = false,
+  editRestrictionEnabled = true,
   onSubmit,
 }) => {
   const [name, setName] = useState(initialValues?.name ?? "");
@@ -92,8 +94,11 @@ export const PackageForm: React.FC<PackageFormProps> = ({
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
 
   const editLock = useMemo(
-    () => (isEdit ? getEditLockStatus(lastEditedAt, currentStatus) : getEditLockStatus(null)),
-    [isEdit, lastEditedAt, currentStatus],
+    () =>
+      isEdit
+        ? getEditLockStatus(lastEditedAt, currentStatus, editRestrictionEnabled)
+        : getEditLockStatus(null),
+    [isEdit, lastEditedAt, currentStatus, editRestrictionEnabled],
   );
 
   // Selected component objects
@@ -562,6 +567,7 @@ export const PackageForm: React.FC<PackageFormProps> = ({
           onClose={() => setIsConfirmationOpen(false)}
           onConfirm={handleConfirmSubmit}
           isSubmitting={isSubmitting}
+          editRestrictionEnabled={editRestrictionEnabled}
           details={{
             type: "combo_package",
             title: name.trim(),

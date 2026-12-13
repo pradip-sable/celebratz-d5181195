@@ -12,6 +12,8 @@ import {
   setReviewStatus,
   setVendorStatus,
 } from "@/lib/admin.functions";
+import { setEditRestriction } from "@/lib/settings.functions";
+import { PLATFORM_SETTINGS_QUERY_KEY, usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { Button } from "@/components/ui/button";
 import {
   AlertCircle,
@@ -25,12 +27,17 @@ import {
   ImageOff,
   Inbox,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   Package,
   Phone,
+  RefreshCw,
+  Settings,
   ShieldAlert,
+  ShieldCheck,
   Star,
+  Unlock,
   X,
 } from "lucide-react";
 import { BrandName } from "@/components/BrandName";
@@ -153,6 +160,24 @@ function isSafeHttpUrl(url: string | null | undefined): boolean {
   return trimmed.startsWith("https://") || trimmed.startsWith("http://");
 }
 
+const EDIT_RESTRICTION_SCOPE_TILES = [
+  {
+    title: "Listing Details & Pricing",
+    description:
+      "Controls whether vendors can repeatedly edit listing titles, pricing, photos, and attributes within 24 hours.",
+  },
+  {
+    title: "Service Package Tiers",
+    description:
+      "Controls cooldown enforcement when adding or removing intra-listing pricing tiers from an active listing.",
+  },
+  {
+    title: "Combined Bundles",
+    description:
+      "Controls whether multi-service combo bundles are locked for 24 hours after saving updates.",
+  },
+] as const;
+
 export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPanel,
   head: () => ({
@@ -176,9 +201,10 @@ function AdminPanel() {
   const listingFeatured = useServerFn(setListingFeatured);
   const packageStatus = useServerFn(setPackageStatusAdmin);
   const reviewStatus = useServerFn(setReviewStatus);
+  const updateEditRestriction = useServerFn(setEditRestriction);
 
   const [activeTab, setActiveTab] = useState<
-    "approvals" | "packages" | "all_listings" | "requests" | "reviews" | "categories"
+    "approvals" | "packages" | "all_listings" | "requests" | "reviews" | "categories" | "platform"
   >("approvals");
   const [rejectModalData, setRejectModalData] = useState<{
     kind: "package" | "listing";
@@ -201,6 +227,13 @@ function AdminPanel() {
   }, [reviewListingId]);
 
   const { data, isLoading, error } = useQuery({ queryKey: ["admin-overview"], queryFn: () => fetchOverview() });
+  const {
+    editRestrictionEnabled,
+    isLoaded: isSettingsLoaded,
+    isError: isSettingsError,
+    isFetching: isSettingsFetching,
+    refetch: refetchSettings,
+  } = usePlatformSettings();
   const {
     data: reviewListing,
     isLoading: isReviewLoading,
@@ -265,6 +298,31 @@ function AdminPanel() {
     },
     onError,
   });
+  const editRestrictionMutation = useMutation({
+    mutationFn: (enabled: boolean) => updateEditRestriction({ data: { enabled } }),
+    onSuccess: (result) => {
+      queryClient.setQueryData(PLATFORM_SETTINGS_QUERY_KEY, result);
+      queryClient.invalidateQueries({ queryKey: PLATFORM_SETTINGS_QUERY_KEY });
+      toast.success(
+        result.editRestrictionEnabled
+          ? "24-hour vendor edit restriction enabled"
+          : "24-hour vendor edit restriction disabled",
+      );
+    },
+    onError: (e: unknown) => {
+      const message =
+        e instanceof Error && e.message
+          ? e.message
+          : "Could not update edit restriction setting";
+      toast.error(message);
+      queryClient.invalidateQueries({ queryKey: PLATFORM_SETTINGS_QUERY_KEY });
+    },
+  });
+
+  const handleToggleEditRestriction = () => {
+    if (!isSettingsLoaded || isSettingsError || editRestrictionMutation.isPending) return;
+    editRestrictionMutation.mutate(!editRestrictionEnabled);
+  };
 
   const handleConfirmRejection = () => {
     if (!rejectModalData) return;
@@ -322,7 +380,7 @@ function AdminPanel() {
   const tabs: {
     key: typeof activeTab;
     label: string;
-    count: number;
+    count?: number;
     icon: React.ReactNode;
   }[] = [
     { key: "approvals", label: "Approvals", count: totalPendingQueueCount, icon: <Clock className="w-3.5 h-3.5 text-warning" /> },
@@ -331,7 +389,11 @@ function AdminPanel() {
     { key: "requests", label: "Requests", count: allRequests.length, icon: <Inbox className="w-3.5 h-3.5 text-info" /> },
     { key: "reviews", label: "Reviews", count: allReviews.length, icon: <Star className="w-3.5 h-3.5 text-accent" /> },
     { key: "categories", label: "Categories", count: allCategories.length, icon: <FolderTree className="w-3.5 h-3.5 text-primary" /> },
+    { key: "platform", label: "Platform", icon: <Settings className="w-3.5 h-3.5 text-primary" /> },
   ];
+
+  const canToggleRestriction =
+    isSettingsLoaded && !isSettingsError && !editRestrictionMutation.isPending;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-24 md:py-12 space-y-6">
@@ -355,7 +417,43 @@ function AdminPanel() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isSettingsLoaded && !isSettingsError ? editRestrictionEnabled : undefined}
+            disabled={!canToggleRestriction}
+            onClick={handleToggleEditRestriction}
+            title="Toggle 24-hour vendor edit restriction across all listings, tiers, and combos"
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border text-xs font-bold transition-all shadow-inner disabled:opacity-60 disabled:cursor-not-allowed ${
+              canToggleRestriction ? "cursor-pointer" : ""
+            } ${
+              isSettingsLoaded && !isSettingsError && editRestrictionEnabled
+                ? "bg-accent text-accent-foreground border-accent-light/50 hover:opacity-95"
+                : "bg-primary/90 text-surface-dark-foreground border-primary-light/40 hover:bg-primary"
+            }`}
+          >
+            {!isSettingsLoaded || editRestrictionMutation.isPending ? (
+              <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+            ) : isSettingsError ? (
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-accent-light" />
+            ) : editRestrictionEnabled ? (
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Unlock className="w-3.5 h-3.5 shrink-0 text-accent-light" />
+            )}
+            <span>
+              24h Edit Lock:{" "}
+              {!isSettingsLoaded
+                ? "..."
+                : isSettingsError
+                  ? "Error"
+                  : editRestrictionEnabled
+                    ? "ON"
+                    : "OFF"}
+            </span>
+          </button>
+
           <div className="flex items-center gap-2 bg-primary/90 px-4 py-2.5 rounded-2xl border border-primary-light/40 text-xs shadow-inner">
             <span
               className={`w-2.5 h-2.5 rounded-full ${
@@ -386,8 +484,20 @@ function AdminPanel() {
           >
             {tab.icon}
             <span>
-              {tab.label} ({tab.count})
+              {tab.label}
+              {tab.count !== undefined ? ` (${tab.count})` : ""}
             </span>
+            {tab.key === "platform" && isSettingsLoaded && !isSettingsError && (
+              <span
+                className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
+                  editRestrictionEnabled
+                    ? "bg-accent-subtle text-accent-dark"
+                    : "bg-success-subtle text-success"
+                }`}
+              >
+                {editRestrictionEnabled ? "ON" : "OFF"}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -897,6 +1007,153 @@ function AdminPanel() {
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {activeTab === "platform" && (
+        <section className="space-y-6">
+          <div>
+            <h2 className="font-serif font-bold text-xl text-foreground flex items-center gap-2">
+              <Settings className="w-5 h-5 text-primary" />
+              <span>Platform Policies &amp; Moderation Controls</span>
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Configure marketplace governance rules in real time. Changes apply immediately to all vendor dashboards.
+            </p>
+          </div>
+
+          {isSettingsError && (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>
+                  Could not load current platform settings. Toggling is disabled to avoid overwriting an unknown state.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isSettingsFetching}
+                onClick={() => refetchSettings()}
+                className="rounded-xl text-xs"
+              >
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isSettingsFetching ? "animate-spin" : ""}`} />
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* 24-Hour Edit Restriction Policy Card */}
+          <div className="bg-card rounded-3xl border border-border p-6 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-border-subtle">
+              <div className="flex items-start gap-3.5">
+                <div
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                    !isSettingsLoaded
+                      ? "bg-muted text-muted-foreground border-border"
+                      : editRestrictionEnabled
+                        ? "bg-accent-subtle text-accent-dark border-accent/40"
+                        : "bg-success-subtle text-success border-success/30"
+                  }`}
+                >
+                  {!isSettingsLoaded ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : editRestrictionEnabled ? (
+                    <Lock className="w-5 h-5" />
+                  ) : (
+                    <Unlock className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-serif font-bold text-lg text-foreground">
+                      24-Hour Vendor Edit Restriction
+                    </h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
+                        !isSettingsLoaded
+                          ? "bg-muted text-muted-foreground border-border"
+                          : editRestrictionEnabled
+                            ? "bg-accent-subtle text-accent-dark border-accent/40"
+                            : "bg-success-subtle text-success border-success/30"
+                      }`}
+                    >
+                      {!isSettingsLoaded
+                        ? "Loading..."
+                        : editRestrictionEnabled
+                          ? "Enabled (Enforced)"
+                          : "Disabled (Open Editing)"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
+                    When enabled, vendors can only modify a listing, its package tiers, or a combined bundle once every 24 hours. Disable this rule to let vendors make consecutive edits freely without waiting for a cooldown window.
+                  </p>
+                </div>
+              </div>
+
+              {/* Accessible Switch Control */}
+              <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
+                <span className="text-xs font-bold text-foreground">
+                  {!isSettingsLoaded ? "Loading..." : editRestrictionEnabled ? "Enabled" : "Disabled"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isSettingsLoaded && !isSettingsError ? editRestrictionEnabled : undefined}
+                  aria-label="Enable or disable 24-hour vendor edit restriction"
+                  disabled={!canToggleRestriction}
+                  onClick={handleToggleEditRestriction}
+                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    canToggleRestriction ? "cursor-pointer" : ""
+                  } ${
+                    isSettingsLoaded && !isSettingsError && editRestrictionEnabled
+                      ? "bg-primary"
+                      : "bg-muted-foreground/40"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-card shadow-sm transition-transform ${
+                      isSettingsLoaded && !isSettingsError && editRestrictionEnabled
+                        ? "translate-x-6"
+                        : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Scope & Impact Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {EDIT_RESTRICTION_SCOPE_TILES.map((tile) => (
+                <div key={tile.title} className="p-4 rounded-2xl bg-muted/40 border border-border space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-foreground">{tile.title}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        !isSettingsLoaded
+                          ? "bg-muted text-muted-foreground"
+                          : editRestrictionEnabled
+                            ? "bg-accent-subtle text-accent-dark"
+                            : "bg-success-subtle text-success"
+                      }`}
+                    >
+                      {!isSettingsLoaded ? "..." : editRestrictionEnabled ? "24h Lock" : "Unrestricted"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">{tile.description}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Status Footer */}
+            <div className="p-4 rounded-2xl bg-primary-subtle/60 border border-primary/20 flex items-start gap-2.5 text-xs">
+              <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <p className="text-foreground leading-relaxed">
+                <strong>Note:</strong> Admin moderation for material changes (price, tiers, title, category, and combo bundles) remains active regardless of this toggle. Rejected items are always exempt so vendors can fix and resubmit immediately.
+              </p>
+            </div>
+          </div>
         </section>
       )}
 

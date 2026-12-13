@@ -6,6 +6,7 @@ import { getMyPackages, getPackageForEdit, updatePackage } from "@/lib/packages.
 import { PackageForm } from "@/components/PackageForm";
 import { formatEditLockError } from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
+import { PLATFORM_SETTINGS_QUERY_KEY, usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/packages/$id/edit")({
@@ -40,6 +41,7 @@ function EditPackageRoute() {
     queryKey: ["package-edit", id],
     queryFn: () => fetchPackageForEdit({ data: { packageId: id } }),
   });
+  const { isEditRestrictionEnabled } = usePlatformSettings();
 
   const mutation = useMutation({
     mutationFn: (values: {
@@ -74,6 +76,7 @@ function EditPackageRoute() {
         queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
         queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
         queryClient.invalidateQueries({ queryKey: ["package-edit", id] });
+        queryClient.invalidateQueries({ queryKey: PLATFORM_SETTINGS_QUERY_KEY });
       }
     },
   });
@@ -116,6 +119,7 @@ function EditPackageRoute() {
           lastEditedAt={pkg.last_edited_at}
           rejectionReason={matchingPackage?.rejection_reason}
           isSubmitting={mutation.isPending}
+          editRestrictionEnabled={isEditRestrictionEnabled}
           onSubmit={async (values) => {
             await mutation.mutateAsync(values);
           }}

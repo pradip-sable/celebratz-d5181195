@@ -18,6 +18,7 @@ import {
 } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { VendorShell } from "@/components/VendorShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import {
   Layers,
   Plus,
@@ -69,6 +70,7 @@ function VendorPackagesIndex() {
   const fetchPackages = useServerFn(getMyPackages);
   const updateStatus = useServerFn(setMyPackageStatus);
   const [packagesSubTab, setPackagesSubTab] = useState<"combos" | "tiers">("combos");
+  const { isEditRestrictionEnabled } = usePlatformSettings();
 
   const { data, isLoading } = useQuery({
     queryKey: ["vendor-packages"],
@@ -217,7 +219,11 @@ function VendorPackagesIndex() {
                     const isLive = pkg.status === "live";
                     const isPaused = pkg.status === "paused";
                     const isRejected = pkg.status === "rejected";
-                    const editLock = getEditLockStatus(pkg.last_edited_at, pkg.status);
+                    const editLock = getEditLockStatus(
+                      pkg.last_edited_at,
+                      pkg.status,
+                      isEditRestrictionEnabled,
+                    );
 
                     return (
                       <div
@@ -409,7 +415,11 @@ function VendorPackagesIndex() {
                 {liveListings.map((listing) => {
                   const tiers = activeTiers(listing.listing_tiers);
                   const hasTiers = tiers.length >= 2;
-                  const editLock = getEditLockStatus(listing.last_edited_at, listing.status);
+                  const editLock = getEditLockStatus(
+                    listing.last_edited_at,
+                    listing.status,
+                    isEditRestrictionEnabled,
+                  );
                   const basePrice = effectiveListingPrice(listing);
                   const unitText = listing.price_unit ? unitLabel(listing.price_unit) : "";
 
@@ -427,17 +437,18 @@ function VendorPackagesIndex() {
                               </span>
                             )}
                             <StatusBadge status={listing.status} />
-                            {editLock.locked ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
-                                <Lock className="w-2.5 h-2.5 text-accent" />
-                                <span>{editLock.label}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-subtle text-success border border-success/30">
-                                <Unlock className="w-2.5 h-2.5 text-success" />
-                                <span>Unlocked (24h window ready)</span>
-                              </span>
-                            )}
+                            {isEditRestrictionEnabled &&
+                              (editLock.locked ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
+                                  <Lock className="w-2.5 h-2.5 text-accent" />
+                                  <span>{editLock.label}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-subtle text-success border border-success/30">
+                                  <Unlock className="w-2.5 h-2.5 text-success" />
+                                  <span>Unlocked (24h window ready)</span>
+                                </span>
+                              ))}
                           </div>
 
                           <h3 className="font-serif text-base sm:text-lg font-bold text-foreground">

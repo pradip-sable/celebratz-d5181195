@@ -19,6 +19,7 @@ import {
   buildListingSubmissionDetails,
 } from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/new")({
   component: NewListing,
@@ -78,6 +79,8 @@ function NewListing() {
     });
   }, []);
 
+  const { isEditRestrictionEnabled } = usePlatformSettings();
+
   const categoryFields = useMemo(
     () => (options?.fields ?? []).filter((f: any) => f.category_id === form.category_id),
     [options, form.category_id],
@@ -104,6 +107,7 @@ function NewListing() {
         eventTypeNames: (options?.eventTypes ?? [])
           .filter((et: any) => eventTypeIds.includes(et.id))
           .map((et: any) => et.name),
+        editRestrictionEnabled: isEditRestrictionEnabled,
       }),
     [
       options?.categories,
@@ -119,6 +123,7 @@ function NewListing() {
       lowestTierPrice,
       tiers.length,
       photos.length,
+      isEditRestrictionEnabled,
     ],
   );
 
@@ -407,6 +412,7 @@ function NewListing() {
       onConfirm={() => mutation.mutate()}
       details={confirmationDetails}
       isSubmitting={mutation.isPending}
+      editRestrictionEnabled={isEditRestrictionEnabled}
     />
     </VendorShell>
   );

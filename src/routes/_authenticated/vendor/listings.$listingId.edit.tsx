@@ -20,6 +20,7 @@ import {
   formatEditLockError,
 } from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
+import { PLATFORM_SETTINGS_QUERY_KEY, usePlatformSettings } from "@/hooks/usePlatformSettings";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/$listingId/edit")({
   component: EditListing,
@@ -56,6 +57,7 @@ function EditListing() {
     queryKey: ["listing-edit", listingId],
     queryFn: () => fetchListing({ data: { listingId } }),
   });
+  const { isEditRestrictionEnabled } = usePlatformSettings();
 
   const [form, setForm] = useState({
     title: "",
@@ -129,8 +131,8 @@ function EditListing() {
   }, [tiers, hasTiers]);
 
   const editLock = useMemo(
-    () => getEditLockStatus(listing?.last_edited_at, listing?.status),
-    [listing?.last_edited_at, listing?.status],
+    () => getEditLockStatus(listing?.last_edited_at, listing?.status, isEditRestrictionEnabled),
+    [listing?.last_edited_at, listing?.status, isEditRestrictionEnabled],
   );
 
   const confirmationDetails = useMemo(
@@ -147,6 +149,7 @@ function EditListing() {
         eventTypeNames: (options?.eventTypes ?? [])
           .filter((et: any) => eventTypeIds.includes(et.id))
           .map((et: any) => et.name),
+        editRestrictionEnabled: isEditRestrictionEnabled,
       }),
     [
       options?.categories,
@@ -162,6 +165,7 @@ function EditListing() {
       lowestTierPrice,
       tiers.length,
       photos.length,
+      isEditRestrictionEnabled,
     ],
   );
 
@@ -215,6 +219,7 @@ function EditListing() {
         queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
         queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
         queryClient.invalidateQueries({ queryKey: ["listing-edit", listingId] });
+        queryClient.invalidateQueries({ queryKey: PLATFORM_SETTINGS_QUERY_KEY });
       }
     },
   });
@@ -461,6 +466,7 @@ function EditListing() {
       onConfirm={() => mutation.mutate()}
       details={confirmationDetails}
       isSubmitting={mutation.isPending}
+      editRestrictionEnabled={isEditRestrictionEnabled}
     />
     </VendorShell>
   );

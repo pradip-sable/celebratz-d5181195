@@ -6,6 +6,7 @@ import { getVendorDashboard } from "@/lib/dashboard.functions";
 import { updateListingStatus } from "@/lib/vendor.functions";
 import { getMyPackages } from "@/lib/packages.functions";
 import { VendorShell } from "@/components/VendorShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { formatInr, getEditLockStatus, unitLabel } from "@/lib/pricing";
 import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Lock, Pause, Play, Unlock } from "lucide-react";
@@ -39,6 +40,7 @@ function VendorListingsIndex() {
     queryKey: ["vendor-packages"],
     queryFn: () => fetchPackages(),
   });
+  const { isEditRestrictionEnabled } = usePlatformSettings();
 
   const statusMutation = useMutation({
     mutationFn: (vars: { listingId: string; status: "draft" | "pending" | "paused" }) =>
@@ -105,7 +107,11 @@ function VendorListingsIndex() {
               const categoryName = listing.category?.name || "Service";
               const priceDisplay = formatInr(Number(listing.price_from ?? 0));
               const unitDisplay = unitLabel(listing.price_unit);
-              const editLock = getEditLockStatus(listing.last_edited_at, listing.status);
+              const editLock = getEditLockStatus(
+                listing.last_edited_at,
+                listing.status,
+                isEditRestrictionEnabled,
+              );
 
               return (
                 <div
@@ -151,19 +157,21 @@ function VendorListingsIndex() {
                       </p>
 
                       {/* 24-Hour Edit Restriction Pill */}
-                      <div className="pt-1">
-                        {editLock.locked ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
-                            <Lock className="w-2.5 h-2.5 text-accent" />
-                            <span>{editLock.label}</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-subtle text-success border border-success/30">
-                            <Unlock className="w-2.5 h-2.5 text-success" />
-                            <span>Unlocked (24h window ready)</span>
-                          </span>
-                        )}
-                      </div>
+                      {isEditRestrictionEnabled && (
+                        <div className="pt-1">
+                          {editLock.locked ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
+                              <Lock className="w-2.5 h-2.5 text-accent" />
+                              <span>{editLock.label}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-subtle text-success border border-success/30">
+                              <Unlock className="w-2.5 h-2.5 text-success" />
+                              <span>Unlocked (24h window ready)</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 

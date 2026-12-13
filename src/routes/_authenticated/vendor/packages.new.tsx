@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getMyPackages, createPackage } from "@/lib/packages.functions";
 import { PackageForm } from "@/components/PackageForm";
 import { VendorShell } from "@/components/VendorShell";
+import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/packages/new")({
@@ -31,6 +32,7 @@ function NewPackageRoute() {
     queryKey: ["vendor-packages"],
     queryFn: () => fetchMyPackages(),
   });
+  const { isEditRestrictionEnabled } = usePlatformSettings();
 
   const mutation = useMutation({
     mutationFn: (values: {
@@ -76,6 +78,7 @@ function NewPackageRoute() {
         <PackageForm
           liveListings={data?.liveListings ?? []}
           isSubmitting={mutation.isPending}
+          editRestrictionEnabled={isEditRestrictionEnabled}
           onSubmit={async (values) => {
             await mutation.mutateAsync(values);
           }}

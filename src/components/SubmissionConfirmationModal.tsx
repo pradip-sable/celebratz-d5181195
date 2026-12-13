@@ -38,8 +38,10 @@ export function buildListingSubmissionDetails(params: {
   tiersCount: number;
   photosCount: number;
   eventTypeNames: string[];
+  editRestrictionEnabled?: boolean | undefined;
 }): SubmissionDetails {
   const hasTiers = params.tiersCount >= 2;
+  const editRestrictionEnabled = params.editRestrictionEnabled ?? true;
   return {
     type: params.type,
     title: params.title.trim() || (params.type === "new_listing" ? "New Listing" : "Listing"),
@@ -62,7 +64,7 @@ export function buildListingSubmissionDetails(params: {
             ? "Admin Verification / Instant Live (non-material)"
             : "Queued for Admin Approval",
       },
-      { label: "Edit Lock", value: "24-Hour Cooldown Activated" },
+      ...(editRestrictionEnabled ? [{ label: "Edit Lock", value: "24-Hour Cooldown Activated" }] : []),
     ],
   };
 }
@@ -85,6 +87,7 @@ export interface SubmissionConfirmationModalProps {
   onConfirm: () => void;
   details: SubmissionDetails;
   isSubmitting?: boolean | undefined;
+  editRestrictionEnabled?: boolean | undefined;
 }
 
 export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalProps> = ({
@@ -93,6 +96,7 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
   onConfirm,
   details,
   isSubmitting = false,
+  editRestrictionEnabled = true,
 }) => {
   const [hasConfirmed, setHasConfirmed] = useState<boolean>(false);
   const wasSubmittingRef = useRef<boolean>(false);
@@ -177,7 +181,9 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             {getTypeHeading()}
           </h3>
           <p className="text-xs text-primary-foreground/80 font-light mt-1">
-            Please review the submission requirements and 24-hour edit policy below.
+            {editRestrictionEnabled
+              ? "Please review the submission requirements and 24-hour edit policy below."
+              : "Please review the submission requirements below before confirming."}
           </p>
         </div>
 
@@ -250,7 +256,11 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
               <ShieldCheck className="w-4 h-4 text-accent-dark" />
             </div>
             <div className="space-y-0.5 text-xs text-accent-dark">
-              <p className="font-bold text-accent-dark">1. Placed in Admin Approval Queue</p>
+              <p className="font-bold text-accent-dark">
+                {editRestrictionEnabled
+                  ? "1. Placed in Admin Approval Queue"
+                  : "Placed in Admin Approval Queue"}
+              </p>
               <p className="text-foreground leading-relaxed font-normal">
                 Your listing and pricing packages will be reviewed by the Celebratz moderation team
                 before appearing live to customers.
@@ -258,20 +268,22 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             </div>
           </div>
 
-          {/* Policy Callout 2: 24-Hour Edit Restriction */}
-          <div className="p-3.5 rounded-2xl bg-primary-subtle border border-border-subtle flex gap-3 text-left">
-            <div className="w-8 h-8 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
-              <Clock className="w-4 h-4 text-primary" />
+          {/* Policy Callout 2: 24-Hour Edit Restriction (only shown when enabled by admin) */}
+          {editRestrictionEnabled && (
+            <div className="p-3.5 rounded-2xl bg-primary-subtle border border-border-subtle flex gap-3 text-left">
+              <div className="w-8 h-8 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                <Clock className="w-4 h-4 text-primary" />
+              </div>
+              <div className="space-y-0.5 text-xs text-primary">
+                <p className="font-bold text-primary">2. 24-Hour Edit Restriction</p>
+                <p className="text-foreground leading-relaxed font-normal">
+                  To ensure pricing consistency and prevent listing churn,{" "}
+                  <strong>you can only edit this listing and its packages once every 24 hours</strong>
+                  . Further modifications will unlock 24 hours from submission.
+                </p>
+              </div>
             </div>
-            <div className="space-y-0.5 text-xs text-primary">
-              <p className="font-bold text-primary">2. 24-Hour Edit Restriction</p>
-              <p className="text-foreground leading-relaxed font-normal">
-                To ensure pricing consistency and prevent listing churn,{" "}
-                <strong>you can only edit this listing and its packages once every 24 hours</strong>
-                . Further modifications will unlock 24 hours from submission.
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Modal Actions */}
