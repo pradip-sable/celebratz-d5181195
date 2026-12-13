@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { toast } from "sonner";
 import { getVendorDashboard } from "@/lib/dashboard.functions";
 import { updateListingStatus } from "@/lib/vendor.functions";
@@ -9,7 +10,17 @@ import { VendorShell } from "@/components/VendorShell";
 import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { formatInr, getEditLockStatus, unitLabel } from "@/lib/pricing";
-import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Lock, Pause, Play, Unlock } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AlertCircle, Plus, Edit3, Calendar as CalendarIcon, Gift, Loader2, Lock, Pause, Play, RotateCcw, Unlock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/listings/")({
   component: VendorListingsIndex,
@@ -42,19 +53,30 @@ function VendorListingsIndex() {
   });
   const { isEditRestrictionEnabled } = usePlatformSettings();
 
+  const [resubmitTarget, setResubmitTarget] = useState<{ id: string; title: string } | null>(null);
+
   const statusMutation = useMutation({
-    mutationFn: (vars: { listingId: string; status: "draft" | "pending" | "paused" }) =>
-      setListingStatus({ data: vars }),
+    mutationFn: (vars: {
+      listingId: string;
+      status: "draft" | "pending" | "paused";
+      fromRejected?: boolean;
+    }) => setListingStatus({ data: { listingId: vars.listingId, status: vars.status } }),
     onSuccess: (_, vars) => {
       if (vars.status === "paused") {
         toast.success("Listing paused");
+      } else if (vars.status === "pending" && vars.fromRejected) {
+        toast.success("Listing resubmitted for admin review");
       } else if (vars.status === "pending") {
         toast.success("Listing resumed — submitted for admin review");
       } else {
         toast.success("Listing status updated");
       }
+      setResubmitTarget(null);
       queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+      queryClient.invalidateQueries({ queryKey: ["listing-edit", vars.listingId] });
+      queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["home"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update listing status"),
   });
@@ -96,6 +118,7 @@ function VendorListingsIndex() {
               const sortedMedia = (listing.listing_media ?? [])
                 .slice()
                 .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+              const hasPhotos = sortedMedia.length > 0;
               const coverUrl = sortedMedia[0] ? resolveMediaUrl(sortedMedia[0].storage_path) : null;
 
               // Count packages including this listing
@@ -215,7 +238,9 @@ function VendorListingsIndex() {
                           className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <Edit3 className="w-3 h-3 text-primary" />
-                          <span>Edit Listing Details</span>
+                          <span>
+                            {listing.status === "rejected" ? "Edit and resubmit" : "Edit Listing Details"}
+                          </span>
                         </Link>
                       )}
 
@@ -237,8 +262,31 @@ function VendorListingsIndex() {
                       </Link>
                     </div>
 
-                    {/* Pause / Resume Controls */}
-                    <div className="flex items-center gap-1.5">
+                    {/* Pause / Resume / Resubmit Controls */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {listing.status === "rejected" && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!hasPhotos || statusMutation.isPending}
+                            onClick={() => setResubmitTarget({ id: listing.id, title: listing.title })}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
+                              hasPhotos
+                                ? "bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer shadow-2xs"
+                                : "bg-muted text-muted-foreground opacity-60 cursor-not-allowed border border-border"
+                            }`}
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Resubmit for review</span>
+                          </button>
+                          {!hasPhotos && (
+                            <span className="text-[10px] text-muted-foreground">
+                              Add at least one photo, use Edit and resubmit
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {listing.status === "live" && (
                         <button
                           type="button"
@@ -275,6 +323,39 @@ function VendorListingsIndex() {
           </div>
         )}
       </div>
+
+      <AlertDialog
+        open={Boolean(resubmitTarget)}
+        onOpenChange={(open) => {
+          if (!open && !statusMutation.isPending) setResubmitTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Resubmit listing for admin review?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {resubmitTarget ? `"${resubmitTarget.title}"` : "This listing"} will be sent for admin review as is, without changes. It will stay hidden from customers until approved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={statusMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={statusMutation.isPending || !resubmitTarget}
+              onClick={(e) => {
+                e.preventDefault();
+                if (!resubmitTarget) return;
+                statusMutation.mutate({
+                  listingId: resubmitTarget.id,
+                  status: "pending",
+                  fromRejected: true,
+                });
+              }}
+            >
+              {statusMutation.isPending ? "Resubmitting..." : "Resubmit for review"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </VendorShell>
   );
 }

@@ -247,9 +247,10 @@ export const ComparisonView: React.FC = () => {
                 const locality = item.areas?.name;
                 const categoryName = item.categories?.name || "Service";
                 const normalizedCat = normalizeCategorySlug(item.categories?.slug);
-                const priceDisplay = item.effective_price
-                  ? formatInr(item.effective_price)
-                  : formatInr(item.price_from ?? 0);
+                const priceDisplay =
+                  item.effective_price != null
+                    ? formatInr(item.effective_price)
+                    : formatInr(item.price_from ?? 0);
                 const unitDisplay = unitLabel(item.price_unit);
 
                 const attrs = itemAttrsMap.get(item.id) || {};

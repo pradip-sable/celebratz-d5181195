@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Calendar, Phone, User, MessageSquare, Check, AlertCircle, Gift, Layers } from "lucide-react";
@@ -36,6 +36,7 @@ function RequestPage() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedTierId, setSelectedTierId] = useState<string>(search.tier ?? "");
+  const didAutoSelectSingleTierRef = useRef(false);
   const [form, setForm] = useState({
     kind: search.kind ?? "booking_request",
     eventDate: "",
@@ -90,10 +91,30 @@ function RequestPage() {
   const tiers =
     target && target.type === "listing"
       ? ((target.listing as any).listing_tiers ?? [])
-          .filter((t: any) => t.is_active)
-          .sort((a: any, b: any) => a.sort_order - b.sort_order)
+          .filter((t: any) => t.is_active !== false)
+          .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
       : [];
-  const hasTiers = tiers.length >= 2;
+  const hasTiers = tiers.length >= 1;
+  const isSingleTier = tiers.length === 1;
+
+  useEffect(() => {
+    didAutoSelectSingleTierRef.current = false;
+  }, [listingId, search.tier]);
+
+  useEffect(() => {
+    if (didAutoSelectSingleTierRef.current) return;
+    if (tiers.length === 0) return;
+
+    if (search.tier) {
+      didAutoSelectSingleTierRef.current = true;
+      return;
+    }
+
+    if (tiers.length === 1 && tiers[0]?.id) {
+      setSelectedTierId(tiers[0].id);
+      didAutoSelectSingleTierRef.current = true;
+    }
+  }, [tiers, search.tier]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +128,7 @@ function RequestPage() {
       setError("Phone numbers do not match.");
       return;
     }
-    if (hasTiers && !selectedTierId) {
+    if (tiers.length > 1 && !selectedTierId) {
       setError("Please choose a package tier.");
       return;
     }
@@ -245,7 +266,8 @@ function RequestPage() {
         {hasTiers && (
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium">
-              <Layers className="h-4 w-4 text-primary" /> Choose a package tier
+              <Layers className="h-4 w-4 text-primary" />{" "}
+              {isSingleTier ? "Selected package" : "Choose a package tier"}
             </label>
             <div className="space-y-2">
               {tiers.map((tier: any) => (
@@ -258,14 +280,14 @@ function RequestPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{tier.name}</span>
                     <span className="text-sm font-semibold">
-                      {formatInr(Number(tier.price))}{" "}
+                      {formatInr(tier.price != null ? Number(tier.price) : null)}{" "}
                       <span className="text-xs font-normal text-muted-foreground">
                         {unitLabel((target as any).listing.price_unit)}
                       </span>
                     </span>
                   </div>
                   {tier.description && <p className="mt-1 text-sm text-muted-foreground">{tier.description}</p>}
-                  {tier.features?.length ? (
+                  {Array.isArray(tier.features) && tier.features.length > 0 ? (
                     <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                       {tier.features.map((feature: string, i: number) => (
                         <li key={i} className="flex items-start gap-1.5">
@@ -276,6 +298,21 @@ function RequestPage() {
                   ) : null}
                 </button>
               ))}
+              {isSingleTier && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTierId("")}
+                  className={`w-full rounded-xl border p-3 text-left ${!selectedTierId ? "border-primary bg-primary/5" : "border-border"}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sm">General Inquiry / Custom Quote</span>
+                    <span className="text-xs text-muted-foreground">No specific tier</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Ask about availability or request custom pricing without locking a package tier.
+                  </p>
+                </button>
+              )}
             </div>
           </div>
         )}

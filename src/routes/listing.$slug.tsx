@@ -79,8 +79,8 @@ function ListingPage() {
     : true;
 
   const tiers = ((listing as any).listing_tiers ?? [])
-    .filter((tier: any) => tier.is_active)
-    .sort((a: any, b: any) => a.sort_order - b.sort_order);
+    .filter((tier: any) => tier.is_active !== false)
+    .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   const effectivePrice = (data as any).effective_price ?? effectiveListingPrice(listing as any);
 
   const { data: relatedPackages } = useQuery({
@@ -365,22 +365,26 @@ function ListingPage() {
             )}
 
             {/* Package Tiers */}
-            {tiers.length >= 2 && (
+            {tiers.length >= 1 && (
               <div className="mt-8">
                 <h2 className="flex items-center gap-2 font-serif text-lg font-semibold">
                   <Layers className="h-5 w-5 text-primary" /> Package Tiers
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Pick the tier that suits your celebration — all prices are {unitLabel(listing.price_unit)}.
+                  {tiers.length === 1
+                    ? `Pricing package available — price is ${unitLabel(listing.price_unit)}.`
+                    : `Pick the tier that suits your celebration — all prices are ${unitLabel(listing.price_unit)}.`}
                 </p>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {tiers.map((tier: any) => (
                     <div key={tier.id} className="flex flex-col rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
                       <p className="font-serif text-base font-semibold">{tier.name}</p>
-                      <p className="mt-1 text-xl font-semibold text-primary">{formatInr(Number(tier.price))}</p>
+                      <p className="mt-1 text-xl font-semibold text-primary">
+                        {formatInr(tier.price != null ? Number(tier.price) : null)}
+                      </p>
                       <p className="text-xs text-muted-foreground">{unitLabel(listing.price_unit)}</p>
                       {tier.description && <p className="mt-2 text-sm text-muted-foreground">{tier.description}</p>}
-                      {tier.features?.length ? (
+                      {Array.isArray(tier.features) && tier.features.length > 0 ? (
                         <ul className="mt-3 space-y-1 text-sm">
                           {tier.features.map((feature: string, i: number) => (
                             <li key={i} className="flex items-start gap-1.5">
@@ -395,7 +399,7 @@ function ListingPage() {
                         search={{ listing: listing.id, tier: tier.id, kind: "booking_request" }}
                         className="mt-4 block rounded-xl bg-primary px-4 py-2 text-center text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                       >
-                        Choose this tier
+                        {tiers.length === 1 ? "Select package" : "Choose this tier"}
                       </Link>
                     </div>
                   ))}
@@ -492,9 +496,11 @@ function ListingPage() {
             <p className="text-sm text-muted-foreground">Starting from</p>
             <p className="font-serif text-3xl font-semibold text-primary">{formatInr(effectivePrice)}</p>
             <p className="text-sm text-muted-foreground">{unitLabel(listing.price_unit)}</p>
-            {tiers.length >= 2 && (
+            {tiers.length >= 1 && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Lowest of {tiers.length} package tiers · choose your tier on the request form
+                {tiers.length === 1
+                  ? "1 package tier available · pre-selected on the request form"
+                  : `Lowest of ${tiers.length} package tiers · choose your tier on the request form`}
               </p>
             )}
 

@@ -11,8 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Lock } from "lucide-react";
-import { TierEditor, type TierDraft, tiersToPayload } from "@/components/TierEditor";
+import { AlertCircle, Loader2, Lock } from "lucide-react";
+import {
+  TierEditor,
+  focusFirstTierError,
+  tiersToPayload,
+  validateTiers,
+  type TierDraft,
+  type TierValidationErrors,
+} from "@/components/TierEditor";
 import { ListingPhotoUploader, type MediaItem } from "@/components/ListingPhotoUploader";
 import {
   SubmissionConfirmationModal,
@@ -71,6 +78,7 @@ function EditListing() {
   const [attributes, setAttributes] = useState<Record<string, unknown>>({});
   const [eventTypeIds, setEventTypeIds] = useState<string[]>([]);
   const [tiers, setTiers] = useState<TierDraft[]>([]);
+  const [tierErrors, setTierErrors] = useState<TierValidationErrors>({});
   const [photos, setPhotos] = useState<MediaItem[]>([]);
   const [removedPhotoPaths, setRemovedPhotoPaths] = useState<string[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -123,12 +131,16 @@ function EditListing() {
     [options, listing],
   );
 
-  const hasTiers = tiers.length >= 2;
+  const hasTiers = tiers.length >= 1;
   const lowestTierPrice = useMemo(() => {
     if (!hasTiers) return null;
-    const prices = tiers.map((t) => Number(t.price)).filter((p) => !isNaN(p) && p > 0);
+    const prices = tiers
+      .map((t) => (t.price.trim() === "" ? NaN : Number(t.price)))
+      .filter((p) => !isNaN(p) && p >= 0);
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [tiers, hasTiers]);
+
+  const isRejectedListing = listing?.status === "rejected";
 
   const editLock = useMemo(
     () => getEditLockStatus(listing?.last_edited_at, listing?.status, isEditRestrictionEnabled),
@@ -138,7 +150,7 @@ function EditListing() {
   const confirmationDetails = useMemo(
     () =>
       buildListingSubmissionDetails({
-        type: "edit_listing",
+        type: isRejectedListing ? "resubmit_listing" : "edit_listing",
         title: form.title,
         categoryName: (options?.categories ?? []).find((c: any) => c.id === listing?.category_id)?.name,
         areaName: (options?.areas ?? []).find((a: any) => a.id === form.area_id)?.name,
@@ -152,6 +164,7 @@ function EditListing() {
         editRestrictionEnabled: isEditRestrictionEnabled,
       }),
     [
+      isRejectedListing,
       options?.categories,
       options?.areas,
       options?.eventTypes,
@@ -216,7 +229,9 @@ function EditListing() {
       queryClient.invalidateQueries({ queryKey: ["home"] });
       queryClient.invalidateQueries({ queryKey: ["packages"] });
 
-      if (result?.sentBackToReview) {
+      if (result?.resubmitted) {
+        toast.success("Resubmitted for admin review.");
+      } else if (result?.sentBackToReview) {
         toast.success("Sent to admin for re-approval. The listing is hidden from customers until approved.");
       } else if (result?.status === "live") {
         toast.success("Changes are live.");
@@ -258,6 +273,20 @@ function EditListing() {
           </p>
         </div>
 
+        {isRejectedListing && (
+          <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-2xl flex items-start gap-3 text-xs text-destructive">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold">Listing Rejected by Admin</p>
+              <p className="leading-relaxed">
+                {listing?.rejection_reason
+                  ? listing.rejection_reason
+                  : "This listing was rejected. Review and update your details below, then save to resubmit for admin review."}
+              </p>
+            </div>
+          </div>
+        )}
+
         {editLock.locked && (
           <div className="p-4 bg-accent-subtle border border-accent/40 rounded-2xl flex items-start gap-3 text-xs text-accent-dark">
             <div className="w-8 h-8 rounded-xl bg-accent/20 border border-accent/30 flex items-center justify-center text-accent-dark shrink-0 mt-0.5">
@@ -294,22 +323,14 @@ function EditListing() {
               toast.error("Select at least one event type");
               return;
             }
-            if (tiers.length === 1) {
-              toast.error("Package Tiers need at least 2 tiers — or remove the tier to keep flat pricing");
+            const tierValidation = validateTiers(tiers);
+            if (tierValidation.firstErrorMessage) {
+              setTierErrors(tierValidation.errors);
+              toast.error(tierValidation.firstErrorMessage);
+              setTimeout(() => focusFirstTierError(tierValidation.firstErrorElementId), 0);
               return;
             }
-            if (hasTiers) {
-              for (const [i, t] of tiers.entries()) {
-                if (!t.name.trim()) {
-                  toast.error(`Tier ${i + 1} needs a name`);
-                  return;
-                }
-                if (!t.price || isNaN(Number(t.price)) || Number(t.price) < 0) {
-                  toast.error(`Tier ${i + 1} needs a valid price`);
-                  return;
-                }
-              }
-            }
+            setTierErrors({});
             if (form.google_maps_url.trim() && !form.google_maps_url.trim().startsWith("https://")) {
               toast.error("Google Maps link must be a valid https:// URL");
               return;
@@ -403,7 +424,13 @@ function EditListing() {
           </div>
         </div>
 
-        <TierEditor tiers={tiers} priceUnit={form.price_unit} onChange={setTiers} />
+        <TierEditor
+          tiers={tiers}
+          priceUnit={form.price_unit}
+          onChange={setTiers}
+          errors={tierErrors}
+          onErrorsChange={setTierErrors}
+        />
 
         <ListingPhotoUploader
           value={photos}
@@ -471,7 +498,7 @@ function EditListing() {
           ) : (
             <>
               {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save changes
+              {isRejectedListing ? "Save and resubmit for review" : "Save changes"}
             </>
           )}
         </Button>

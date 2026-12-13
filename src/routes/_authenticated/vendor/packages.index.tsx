@@ -398,7 +398,7 @@ function VendorPackagesIndex() {
         {packagesSubTab === "tiers" && (
           <section className="space-y-4">
             <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-              Pricing tiers require at least 2 active tiers per listing. Even if you have just 1 listing, you can add and manage tiers for it here.
+              Add 1 or more pricing tiers per listing so customers see clear package options. Even if you have just 1 listing, you can add and manage tiers for it here.
             </div>
 
             {vendorListings.length === 0 ? (
@@ -408,7 +408,7 @@ function VendorPackagesIndex() {
                 </div>
                 <h3 className="mt-4 font-serif text-lg font-bold">No listings yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
-                  Create a listing first to configure intra-listing pricing tiers (minimum 2 active tiers per listing).
+                  Create a listing first to configure intra-listing pricing tiers (1 or more tiers per listing).
                 </p>
                 <Button asChild className="mt-6 rounded-xl font-bold">
                   <Link to="/vendor/listings/new">
@@ -420,8 +420,9 @@ function VendorPackagesIndex() {
               <div className="space-y-5">
                 {vendorListings.map((listing) => {
                   const tiers = activeTiers(listing.listing_tiers);
-                  const hasTiers = tiers.length >= 2;
+                  const hasTiers = tiers.length >= 1;
                   const isLiveListing = listing.status === "live";
+                  const isRejectedListing = listing.status === "rejected";
                   const editLock = getEditLockStatus(
                     listing.last_edited_at,
                     listing.status,
@@ -489,13 +490,24 @@ function VendorPackagesIndex() {
                               className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                             >
                               <Edit3 className="w-3 h-3 text-primary" />
-                              <span>Manage tiers</span>
+                              <span>{isRejectedListing ? "Fix and resubmit" : "Manage tiers"}</span>
                             </Link>
                           )}
                         </div>
                       </div>
 
-                      {!isLiveListing && tiers.length > 0 && (
+                      {isRejectedListing && (
+                        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2">
+                          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-bold">Rejection Reason:</span>{" "}
+                            {listing.rejection_reason ||
+                              "Listing was rejected by admin. Update details and resubmit for review."}
+                          </div>
+                        </div>
+                      )}
+
+                      {!isLiveListing && !isRejectedListing && hasTiers && (
                         <div className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-warning">
                           Tiers become visible to customers after admin approval.
                         </div>
@@ -550,8 +562,8 @@ function VendorPackagesIndex() {
                       ) : (
                         <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-5 flex flex-wrap items-center justify-between gap-3">
                           <span className="text-xs text-muted-foreground font-medium">
-                            {tiers.length === 1
-                              ? "1 active tier saved — at least 2 active tiers are required for tier pricing"
+                            {isRejectedListing
+                              ? "Flat pricing, no tiers — update details and resubmit for review"
                               : isLiveListing
                                 ? "Flat pricing, no tiers"
                                 : "Flat pricing, no tiers — tiers added here become visible to customers after admin approval"}
@@ -573,7 +585,7 @@ function VendorPackagesIndex() {
                               className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                             >
                               <Edit3 className="w-3 h-3 text-primary" />
-                              <span>Add tiers</span>
+                              <span>{isRejectedListing ? "Fix and resubmit" : "Add tiers"}</span>
                             </Link>
                           )}
                         </div>

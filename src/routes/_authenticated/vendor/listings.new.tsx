@@ -12,7 +12,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2 } from "lucide-react";
-import { TierEditor, type TierDraft, tiersToPayload } from "@/components/TierEditor";
+import {
+  TierEditor,
+  focusFirstTierError,
+  tiersToPayload,
+  validateTiers,
+  type TierDraft,
+  type TierValidationErrors,
+} from "@/components/TierEditor";
 import { ListingPhotoUploader, type MediaItem } from "@/components/ListingPhotoUploader";
 import {
   SubmissionConfirmationModal,
@@ -63,6 +70,7 @@ function NewListing() {
   const [attributes, setAttributes] = useState<Record<string, unknown>>({});
   const [eventTypeIds, setEventTypeIds] = useState<string[]>([]);
   const [tiers, setTiers] = useState<TierDraft[]>([]);
+  const [tierErrors, setTierErrors] = useState<TierValidationErrors>({});
   const [photos, setPhotos] = useState<MediaItem[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [draftFolderId] = useState(() =>
@@ -86,10 +94,12 @@ function NewListing() {
     [options, form.category_id],
   );
 
-  const hasTiers = tiers.length >= 2;
+  const hasTiers = tiers.length >= 1;
   const lowestTierPrice = useMemo(() => {
     if (!hasTiers) return null;
-    const prices = tiers.map((t) => Number(t.price)).filter((p) => !isNaN(p) && p > 0);
+    const prices = tiers
+      .map((t) => (t.price.trim() === "" ? NaN : Number(t.price)))
+      .filter((p) => !isNaN(p) && p >= 0);
     return prices.length > 0 ? Math.min(...prices) : null;
   }, [tiers, hasTiers]);
 
@@ -217,22 +227,14 @@ function NewListing() {
               toast.error("Select at least one event type");
               return;
             }
-            if (tiers.length === 1) {
-              toast.error("Package Tiers need at least 2 tiers — or remove the tier to keep flat pricing");
+            const tierValidation = validateTiers(tiers);
+            if (tierValidation.firstErrorMessage) {
+              setTierErrors(tierValidation.errors);
+              toast.error(tierValidation.firstErrorMessage);
+              setTimeout(() => focusFirstTierError(tierValidation.firstErrorElementId), 0);
               return;
             }
-            if (hasTiers) {
-              for (const [i, t] of tiers.entries()) {
-                if (!t.name.trim()) {
-                  toast.error(`Tier ${i + 1} needs a name`);
-                  return;
-                }
-                if (!t.price || isNaN(Number(t.price)) || Number(t.price) < 0) {
-                  toast.error(`Tier ${i + 1} needs a valid price`);
-                  return;
-                }
-              }
-            }
+            setTierErrors({});
             if (form.google_maps_url.trim() && !form.google_maps_url.trim().startsWith("https://")) {
               toast.error("Google Maps link must be a valid https:// URL");
               return;
@@ -347,7 +349,13 @@ function NewListing() {
           </div>
         </div>
 
-        <TierEditor tiers={tiers} priceUnit={form.price_unit} onChange={setTiers} />
+        <TierEditor
+          tiers={tiers}
+          priceUnit={form.price_unit}
+          onChange={setTiers}
+          errors={tierErrors}
+          onErrorsChange={setTierErrors}
+        />
 
         <ListingPhotoUploader
           value={photos}

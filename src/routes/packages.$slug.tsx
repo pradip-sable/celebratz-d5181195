@@ -132,7 +132,11 @@ function PackageDetail() {
                       <p className="text-xs font-medium text-primary">{component.categories?.name}</p>
                       <p className="font-medium">{component.title}</p>
                       <p className="text-sm text-muted-foreground">{component.areas?.name}</p>
-                      {tiers > 0 && <p className="text-xs text-muted-foreground">{tiers} package tiers available</p>}
+                      {tiers > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {tiers} package tier{tiers === 1 ? "" : "s"} available
+                        </p>
+                      )}
                     </div>
                     <p className="text-sm font-semibold">
                       {formatInr(componentPrice)}{" "}

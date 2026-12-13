@@ -312,6 +312,15 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
             `Hello, I am interested in booking the "${comboTitle}" all-in-one combo package. Please share details on availability and customisation.`,
           );
         }
+      } else if (activeTiers.length === 1) {
+        const onlyTier = activeTiers[0];
+        if (onlyTier) {
+          setActivePackageData({
+            tierId: onlyTier.id,
+            packageName: onlyTier.name,
+            packagePrice: Number(onlyTier.price ?? 0),
+          });
+        }
       }
     }
   }, [isOpen, listing, pkgTarget, prefillTierId, prefillPackageId, relatedPackages]);

@@ -29,7 +29,7 @@ export function formatEditLockError(error: unknown, fallback = "Could not save c
 }
 
 export function buildListingSubmissionDetails(params: {
-  type: "new_listing" | "edit_listing";
+  type: "new_listing" | "edit_listing" | "resubmit_listing";
   title: string;
   categoryName?: string | undefined;
   areaName?: string | undefined;
@@ -40,7 +40,7 @@ export function buildListingSubmissionDetails(params: {
   eventTypeNames: string[];
   editRestrictionEnabled?: boolean | undefined;
 }): SubmissionDetails {
-  const hasTiers = params.tiersCount >= 2;
+  const hasTiers = params.tiersCount >= 1;
   const editRestrictionEnabled = params.editRestrictionEnabled ?? true;
   return {
     type: params.type,
@@ -55,14 +55,18 @@ export function buildListingSubmissionDetails(params: {
       { label: "Event Types", value: params.eventTypeNames.join(", ") || "Selected" },
       {
         label: "Pricing Structure",
-        value: hasTiers ? `${params.tiersCount} Active Tiers` : "Flat Starting Price",
+        value: hasTiers
+          ? `${params.tiersCount} Active Tier${params.tiersCount === 1 ? "" : "s"}`
+          : "Flat Starting Price",
       },
       {
         label: "Moderation Policy",
         value:
-          params.type === "edit_listing"
-            ? "Admin Verification / Instant Live (non-material)"
-            : "Queued for Admin Approval",
+          params.type === "resubmit_listing"
+            ? "Resubmitted for Admin Approval"
+            : params.type === "edit_listing"
+              ? "Admin Verification / Instant Live (non-material)"
+              : "Queued for Admin Approval",
       },
       ...(editRestrictionEnabled ? [{ label: "Edit Lock", value: "24-Hour Cooldown Activated" }] : []),
     ],
@@ -70,7 +74,7 @@ export function buildListingSubmissionDetails(params: {
 }
 
 export interface SubmissionDetails {
-  type: "new_listing" | "edit_listing" | "add_tier" | "delete_tier" | "combo_package";
+  type: "new_listing" | "edit_listing" | "resubmit_listing" | "add_tier" | "delete_tier" | "combo_package";
   title: string;
   category?: string | undefined;
   locality?: string | undefined;
@@ -108,7 +112,10 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
 
   useModalScrollLock(isOpen, handleClose, {
     scrollToTopOnClose:
-      hasConfirmed && (details.type === "new_listing" || details.type === "edit_listing"),
+      hasConfirmed &&
+      (details.type === "new_listing" ||
+        details.type === "edit_listing" ||
+        details.type === "resubmit_listing"),
     restoreScroll: !hasConfirmed,
   });
 
@@ -137,6 +144,8 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
         return "Confirm New Listing Submission";
       case "edit_listing":
         return "Confirm Listing Modifications";
+      case "resubmit_listing":
+        return "Confirm Listing Resubmission";
       case "add_tier":
         return "Confirm Package Tier Submission";
       case "delete_tier":
@@ -310,7 +319,11 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             ) : (
               <>
                 <CheckCircle2 className="w-4 h-4 text-accent" />
-                <span>Confirm & Submit for Approval</span>
+                <span>
+                  {details.type === "resubmit_listing"
+                    ? "Confirm & Resubmit for Review"
+                    : "Confirm & Submit for Approval"}
+                </span>
               </>
             )}
           </button>

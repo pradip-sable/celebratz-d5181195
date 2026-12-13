@@ -620,7 +620,7 @@ function AdminPanel() {
                       {unitText ? ` ${unitText}` : ""}
                     </p>
 
-                    <RejectionNotice label="Previous rejection reason" reason={l.rejection_reason} />
+                    <RejectionNotice label="Previously rejected" reason={l.rejection_reason} />
                   </div>
                 </div>
 
@@ -847,7 +847,7 @@ function AdminPanel() {
                     {l.vendor?.business_name} • {l.status}
                   </p>
                   <RejectionNotice
-                    label={l.status === "pending" ? "Previous rejection reason" : "Rejection reason"}
+                    label={l.status === "pending" ? "Previously rejected" : "Rejection reason"}
                     reason={l.rejection_reason}
                   />
                 </div>
@@ -1510,7 +1510,7 @@ function ListingReviewModal({
                 </div>
 
                 <RejectionNotice
-                  label={listing.status === "pending" ? "Previous rejection reason" : "Rejection reason"}
+                  label={listing.status === "pending" ? "Previously rejected" : "Rejection reason"}
                   reason={listing.rejection_reason}
                 />
               </div>
