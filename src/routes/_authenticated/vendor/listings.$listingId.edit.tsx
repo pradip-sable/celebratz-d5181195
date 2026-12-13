@@ -172,7 +172,7 @@ function EditListing() {
   const mutation = useMutation({
     mutationFn: async () => {
       const gMaps = form.google_maps_url.trim();
-      await save({
+      const result = await save({
         data: {
           listingId,
           title: form.title,
@@ -203,13 +203,29 @@ function EditListing() {
           await supabase.storage.from("listing-media").remove(pathsToDelete).catch(() => {});
         }
       }
+
+      return result;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setIsConfirmationOpen(false);
       queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
       queryClient.invalidateQueries({ queryKey: ["listing-edit", listingId] });
-      toast.success("Listing updated");
+      queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["listing"] });
+      queryClient.invalidateQueries({ queryKey: ["home"] });
+      queryClient.invalidateQueries({ queryKey: ["packages"] });
+
+      if (result?.sentBackToReview) {
+        toast.success("Sent to admin for re-approval. The listing is hidden from customers until approved.");
+      } else if (result?.status === "live") {
+        toast.success("Changes are live.");
+      } else if (result?.status === "pending") {
+        toast.success("Saved. Still awaiting admin approval.");
+      } else {
+        toast.success("Changes saved.");
+      }
+
       navigate({ to: "/vendor" });
     },
     onError: (e: any) => {
@@ -237,7 +253,9 @@ function EditListing() {
       <div className="bg-card rounded-2xl border border-border p-6 shadow-2xs space-y-4">
         <div>
           <h2 className="font-serif text-2xl font-semibold">Edit listing</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Changes go live right away for approved listings.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Updates to description, photos, location, and attributes go live immediately. Changes to title, price, pricing unit, or tiers require admin re-approval.
+          </p>
         </div>
 
         {editLock.locked && (

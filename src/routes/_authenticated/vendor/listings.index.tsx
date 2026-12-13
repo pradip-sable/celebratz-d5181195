@@ -112,6 +112,8 @@ function VendorListingsIndex() {
                 listing.status,
                 isEditRestrictionEnabled,
               );
+              const isReapprovalPending =
+                listing.status === "pending" && Boolean(listing.last_edited_at);
 
               return (
                 <div
@@ -137,7 +139,9 @@ function VendorListingsIndex() {
                           {categoryName}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold capitalize ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            isReapprovalPending ? "" : "capitalize "
+                          }${
                             listing.status === "live"
                               ? "bg-success-subtle text-success border border-success/30"
                               : listing.status === "pending"
@@ -147,7 +151,7 @@ function VendorListingsIndex() {
                                   : "bg-muted text-muted-foreground border border-border"
                           }`}
                         >
-                          {listing.status}
+                          {isReapprovalPending ? "Re-approval pending" : listing.status}
                         </span>
                       </div>
 
@@ -155,6 +159,12 @@ function VendorListingsIndex() {
                       <p className="text-xs text-muted-foreground">
                         {areaName} &bull; {priceDisplay} {unitDisplay}
                       </p>
+
+                      {isReapprovalPending && (
+                        <p className="text-[11px] font-medium text-warning">
+                          Hidden from customers until approved by admin.
+                        </p>
+                      )}
 
                       {/* 24-Hour Edit Restriction Pill */}
                       {isEditRestrictionEnabled && (

@@ -37,6 +37,7 @@ import {
 type MyPackagesData = Awaited<ReturnType<typeof getMyPackages>>;
 type VendorPackage = MyPackagesData["packages"][number];
 type VendorLiveListing = MyPackagesData["liveListings"][number];
+type VendorListing = MyPackagesData["vendorListings"][number];
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
@@ -95,10 +96,11 @@ function VendorPackagesIndex() {
 
   const packages: VendorPackage[] = data?.packages ?? [];
   const liveListings: VendorLiveListing[] = data?.liveListings ?? [];
+  const vendorListings: VendorListing[] = data?.vendorListings ?? [];
 
   const intraListingTierCount = useMemo(
-    () => liveListings.reduce((sum, listing) => sum + tierCount(listing), 0),
-    [liveListings],
+    () => vendorListings.reduce((sum, listing) => sum + tierCount(listing), 0),
+    [vendorListings],
   );
 
   if (isLoading) {
@@ -395,14 +397,18 @@ function VendorPackagesIndex() {
 
         {packagesSubTab === "tiers" && (
           <section className="space-y-4">
-            {liveListings.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+              Pricing tiers require at least 2 active tiers per listing. Even if you have just 1 listing, you can add and manage tiers for it here.
+            </div>
+
+            {vendorListings.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-border p-10 text-center bg-card">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                   <Gift className="h-6 w-6" />
                 </div>
-                <h3 className="mt-4 font-serif text-lg font-bold">No live listings yet</h3>
+                <h3 className="mt-4 font-serif text-lg font-bold">No listings yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
-                  Publish a listing first to configure intra-listing pricing tiers (minimum 2 active tiers per listing).
+                  Create a listing first to configure intra-listing pricing tiers (minimum 2 active tiers per listing).
                 </p>
                 <Button asChild className="mt-6 rounded-xl font-bold">
                   <Link to="/vendor/listings/new">
@@ -412,9 +418,10 @@ function VendorPackagesIndex() {
               </div>
             ) : (
               <div className="space-y-5">
-                {liveListings.map((listing) => {
+                {vendorListings.map((listing) => {
                   const tiers = activeTiers(listing.listing_tiers);
                   const hasTiers = tiers.length >= 2;
+                  const isLiveListing = listing.status === "live";
                   const editLock = getEditLockStatus(
                     listing.last_edited_at,
                     listing.status,
@@ -436,7 +443,7 @@ function VendorPackagesIndex() {
                                 {listing.categories.name}
                               </span>
                             )}
-                            <StatusBadge status={listing.status} />
+                            <StatusBadge status={listing.status} pendingLabel="Pending approval" />
                             {isEditRestrictionEnabled &&
                               (editLock.locked ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
@@ -451,7 +458,7 @@ function VendorPackagesIndex() {
                               ))}
                           </div>
 
-                          <h3 className="font-serif text-base sm:text-lg font-bold text-foreground">
+                          <h3 className="font-serif text-base sm:text-lg font-bold text-foreground break-words">
                             {listing.title}
                           </h3>
 
@@ -459,7 +466,7 @@ function VendorPackagesIndex() {
                             Starting from{" "}
                             <strong className="text-foreground">
                               {formatInr(basePrice)}
-                              {unitText ? ` ${unitText}` : ""}
+                              {basePrice != null && unitText ? ` ${unitText}` : ""}
                             </strong>
                           </p>
                         </div>
@@ -488,6 +495,12 @@ function VendorPackagesIndex() {
                         </div>
                       </div>
 
+                      {!isLiveListing && tiers.length > 0 && (
+                        <div className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-warning">
+                          Tiers become visible to customers after admin approval.
+                        </div>
+                      )}
+
                       {hasTiers ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                           {tiers.map((tier) => (
@@ -502,7 +515,7 @@ function VendorPackagesIndex() {
 
                                 <div className="font-serif font-extrabold text-xl text-primary-dark">
                                   {formatInr(tier.price)}
-                                  {unitText && (
+                                  {tier.price != null && unitText && (
                                     <span className="text-xs font-normal text-muted-foreground font-sans ml-1">
                                       {unitText}
                                     </span>
@@ -510,7 +523,7 @@ function VendorPackagesIndex() {
                                 </div>
 
                                 {tier.description && (
-                                  <p className="text-xs text-muted-foreground leading-relaxed">
+                                  <p className="text-xs text-muted-foreground leading-relaxed break-words">
                                     {tier.description}
                                   </p>
                                 )}
@@ -537,7 +550,11 @@ function VendorPackagesIndex() {
                       ) : (
                         <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-5 flex flex-wrap items-center justify-between gap-3">
                           <span className="text-xs text-muted-foreground font-medium">
-                            Flat pricing, no tiers
+                            {tiers.length === 1
+                              ? "1 active tier saved — at least 2 active tiers are required for tier pricing"
+                              : isLiveListing
+                                ? "Flat pricing, no tiers"
+                                : "Flat pricing, no tiers — tiers added here become visible to customers after admin approval"}
                           </span>
                           {editLock.locked ? (
                             <button
@@ -600,29 +617,41 @@ function StatCard({
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({
+  status,
+  pendingLabel = "Pending Review",
+}: {
+  status: string;
+  pendingLabel?: string;
+}) {
   switch (status) {
     case "live":
       return (
-        <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/20 capitalize">
+        <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/20">
           Live
         </span>
       );
     case "pending":
       return (
-        <span className="rounded-full bg-warning/10 px-2.5 py-0.5 text-[11px] font-bold text-warning border border-warning/20 capitalize">
-          Pending Review
+        <span className="rounded-full bg-warning/10 px-2.5 py-0.5 text-[11px] font-bold text-warning border border-warning/20">
+          {pendingLabel}
         </span>
       );
     case "paused":
       return (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border capitalize">
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
           Paused
+        </span>
+      );
+    case "draft":
+      return (
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
+          Draft
         </span>
       );
     case "rejected":
       return (
-        <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-bold text-destructive border border-destructive/20 capitalize">
+        <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-bold text-destructive border border-destructive/20">
           Rejected
         </span>
       );

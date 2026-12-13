@@ -41,6 +41,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandName } from "@/components/BrandName";
+import { getDaysAgoText } from "@/components/ListingCard";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { computePackagePrice, formatInr, unitLabel } from "@/lib/pricing";
@@ -78,6 +79,15 @@ type AdminOverviewListing = {
   vendor?: { business_name: string | null; contact_phone?: string | null } | null;
   listing_tiers?: AdminListingTier[] | null;
   listing_media?: AdminListingMedia[] | null;
+};
+
+type AdminRecentlyEditedListing = {
+  id: string;
+  title: string;
+  slug?: string | null;
+  category?: { name: string | null } | null;
+  vendor?: { business_name: string | null } | null;
+  last_edited_at?: string | null;
 };
 
 type AdminListingReview = {
@@ -158,6 +168,19 @@ function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   const trimmed = url.trim();
   return trimmed.startsWith("https://") || trimmed.startsWith("http://");
+}
+
+function formatEditDateTimeIn(isoString: string | null | undefined): string | null {
+  if (!isoString) return null;
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(parsed);
 }
 
 const EDIT_RESTRICTION_SCOPE_TILES = [
@@ -325,8 +348,8 @@ function AdminPanel() {
   };
 
   const handleConfirmRejection = () => {
-    if (!rejectModalData) return;
-    const reason = rejectionReason.trim() || "Submission does not meet quality and verification standards.";
+    const reason = rejectionReason.trim();
+    if (!rejectModalData || !reason) return;
     if (rejectModalData.kind === "listing") {
       listingMutation.mutate({
         listingId: rejectModalData.id,
@@ -366,6 +389,7 @@ function AdminPanel() {
   const allRequests = data?.requests ?? [];
   const allReviews = data?.reviews ?? [];
   const allCategories = data?.categories ?? [];
+  const recentlyEdited: AdminRecentlyEditedListing[] = data?.recentlyEdited ?? [];
 
   const pendingVendors = allVendors.filter((v: any) => v.status === "pending");
   const pendingListings = allListings.filter((l) => l.status === "pending");
@@ -376,6 +400,8 @@ function AdminPanel() {
     pendingVendors.length + pendingListings.length + pendingPackages.length + pendingReviews.length;
 
   const isRejecting = listingMutation.isPending || packageMutation.isPending;
+  const trimmedRejectionReason = rejectionReason.trim();
+  const canConfirmRejection = trimmedRejectionReason.length > 0 && !isRejecting;
 
   const tabs: {
     key: typeof activeTab;
@@ -745,9 +771,73 @@ function AdminPanel() {
       )}
 
       {activeTab === "all_listings" && (
-        <section>
-          <h2 className="font-serif text-xl font-semibold">All listings ({allListings.length})</h2>
-          <div className="mt-4 space-y-3">
+        <div className="space-y-8">
+          {recentlyEdited.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-serif text-xl font-semibold">
+                  Recently edited live listings (last 7 days) ({recentlyEdited.length})
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  Spot-check non-material updates that went live immediately
+                </span>
+              </div>
+              <div className="space-y-3">
+                {recentlyEdited.map((item) => {
+                  const relativeTime = getDaysAgoText(item.last_edited_at).text;
+                  const exactDateTime = formatEditDateTimeIn(item.last_edited_at);
+
+                  return (
+                    <Card key={item.id}>
+                      <div className="space-y-1 flex-1 min-w-0 pr-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.category?.name && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-accent-subtle text-accent-dark">
+                              {item.category.name}
+                            </span>
+                          )}
+                          <span className="text-xs text-muted-foreground">
+                            {relativeTime}
+                            {exactDateTime ? ` • ${exactDateTime}` : ""}
+                          </span>
+                        </div>
+                        <p className="font-medium break-words">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Vendor: {item.vendor?.business_name || "Unknown vendor"}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {item.slug && (
+                          <Button asChild size="sm" variant="ghost" className="rounded-xl text-xs">
+                            <Link to="/listing/$slug" params={{ slug: item.slug }} target="_blank">
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" /> View listing
+                            </Link>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={listingMutation.isPending}
+                          onClick={() => {
+                            setRejectModalData({ kind: "listing", id: item.id, title: item.title });
+                            setRejectionReason("");
+                          }}
+                          className="rounded-xl text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+                        >
+                          Take down
+                        </Button>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <h2 className="font-serif text-xl font-semibold">All listings ({allListings.length})</h2>
+            <div className="mt-4 space-y-3">
             {allListings.length === 0 && <Empty>No listings found.</Empty>}
             {allListings.map((l) => (
               <Card key={l.id}>
@@ -803,7 +893,8 @@ function AdminPanel() {
               </Card>
             ))}
           </div>
-        </section>
+          </section>
+        </div>
       )}
 
       {activeTab === "packages" && (
@@ -1195,10 +1286,13 @@ function AdminPanel() {
             </p>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-foreground block">Feedback / Reason for Rejection:</label>
+              <label className="text-xs font-bold text-foreground block">
+                Feedback / Reason for Rejection:
+              </label>
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
+                required
                 placeholder={
                   rejectModalData.kind === "listing"
                     ? "e.g. Missing venue capacity details, unclear photos, or unverified phone number."
@@ -1207,6 +1301,11 @@ function AdminPanel() {
                 rows={3}
                 className="w-full p-3 rounded-xl border border-input text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-destructive"
               />
+              {!trimmedRejectionReason && (
+                <p className="text-[11px] text-muted-foreground">
+                  Enter a reason above or select a preset before confirming.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -1243,7 +1342,7 @@ function AdminPanel() {
                 size="sm"
                 variant="destructive"
                 onClick={handleConfirmRejection}
-                disabled={isRejecting}
+                disabled={!canConfirmRejection}
                 className="rounded-xl text-xs font-bold shadow-xs"
               >
                 {isRejecting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}

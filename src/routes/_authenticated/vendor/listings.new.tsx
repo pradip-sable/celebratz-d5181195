@@ -161,6 +161,9 @@ function NewListing() {
       } catch (mediaErr: any) {
         setIsConfirmationOpen(false);
         queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+        queryClient.invalidateQueries({ queryKey: ["listings"] });
+        queryClient.invalidateQueries({ queryKey: ["home"] });
         toast.error("Listing created, but photo upload failed. Please add photos on the edit page.");
         navigate({
           to: "/vendor/listings/$listingId/edit",
@@ -171,6 +174,9 @@ function NewListing() {
 
       setIsConfirmationOpen(false);
       queryClient.invalidateQueries({ queryKey: ["vendor-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-packages"] });
+      queryClient.invalidateQueries({ queryKey: ["listings"] });
+      queryClient.invalidateQueries({ queryKey: ["home"] });
       toast.success("Listing submitted for review");
       navigate({ to: "/vendor" });
     },
