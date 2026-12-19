@@ -146,8 +146,8 @@ function RequestPage() {
           selectedTierId: listingId && selectedTierId ? selectedTierId : undefined,
           kind: form.kind as "booking_request" | "enquiry",
           eventDate: form.eventDate,
-          visitDate: form.visitDate,
-          visitTime: form.visitTime,
+          visitDate: form.kind === "booking_request" && form.visitDate ? form.visitDate : undefined,
+          visitTime: form.kind === "booking_request" && form.visitTime ? form.visitTime : undefined,
           message: form.message,
           guestCount: form.guestCount ? Number(form.guestCount) : undefined,
           customerName: form.customerName,
@@ -331,26 +331,28 @@ function RequestPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Preferred visit date</label>
-            <input
-              type="date"
-              value={form.visitDate}
-              onChange={(e) => setForm((f) => ({ ...f, visitDate: e.target.value }))}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none"
-            />
+        {form.kind === "booking_request" && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Preferred visit date</label>
+              <input
+                type="date"
+                value={form.visitDate}
+                onChange={(e) => setForm((f) => ({ ...f, visitDate: e.target.value }))}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Preferred time</label>
+              <input
+                type="time"
+                value={form.visitTime}
+                onChange={(e) => setForm((f) => ({ ...f, visitTime: e.target.value }))}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium">Preferred time</label>
-            <input
-              type="time"
-              value={form.visitTime}
-              onChange={(e) => setForm((f) => ({ ...f, visitTime: e.target.value }))}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none"
-            />
-          </div>
-        </div>
+        )}
 
         <div>
           <label className="mb-1.5 block text-sm font-medium">Approximate guest count</label>
@@ -445,9 +447,16 @@ function RequestPage() {
           </span>
         </label>
 
-        <Button type="submit" className="w-full rounded-xl">
-          {form.kind === "enquiry" ? "Send enquiry" : "Send request"}
-        </Button>
+        <div className="space-y-1.5">
+          <Button type="submit" disabled={!form.consent} className="w-full rounded-xl">
+            {form.kind === "enquiry" ? "Send enquiry" : "Send request"}
+          </Button>
+          {!form.consent && (
+            <p className="text-center text-xs text-muted-foreground">
+              Tick the consent box above before sending.
+            </p>
+          )}
+        </div>
       </form>
     </div>
   );

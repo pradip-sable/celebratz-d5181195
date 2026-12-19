@@ -296,8 +296,12 @@ export function Navbar() {
           </Link>
 
           <Link
-            to="/search"
-            className="flex items-center gap-1 hover:text-primary transition-colors"
+            to="/compare"
+            className={`flex items-center gap-1 hover:text-primary transition-colors ${
+              pathname === "/compare"
+                ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
+                : ""
+            }`}
           >
             <Scale className="w-4 h-4" />
             <span>Compare</span>
@@ -621,9 +625,13 @@ export function Navbar() {
                   🔍 Browse Listings
                 </Link>
                 <Link
-                  to="/search"
+                  to="/compare"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="p-3 rounded-xl text-left bg-muted/50 hover:bg-muted text-foreground flex items-center justify-between transition-colors"
+                  className={`p-3 rounded-xl text-left flex items-center justify-between transition-colors ${
+                    pathname === "/compare"
+                      ? "bg-primary/10 text-primary font-bold"
+                      : "bg-muted/50 hover:bg-muted text-foreground"
+                  }`}
                 >
                   <span>⚖️ Compare</span>
                 </Link>

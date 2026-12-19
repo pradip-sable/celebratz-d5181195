@@ -206,7 +206,7 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
   const [customerEmail, setCustomerEmail] = useState<string>(""); // UI-only field per requirement 4
   const [phonePrimary, setPhonePrimary] = useState<string>("");
   const [phoneConfirm, setPhoneConfirm] = useState<string>("");
-  const [consentGiven, setConsentGiven] = useState<boolean>(true);
+  const [consentGiven, setConsentGiven] = useState<boolean>(false);
 
   // Submission Status
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -217,6 +217,7 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
     onClose();
     setIsSubmitted(false);
     setErrorMessage(null);
+    setConsentGiven(false);
   }, [onClose]);
 
   useModalScrollLock(isOpen, handleClose);
@@ -478,8 +479,14 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
           kind: requestType === "request_to_book" ? "booking_request" : "enquiry",
           eventType: mappedEventType,
           eventDate,
-          visitDate: preferredVisitDate || undefined,
-          visitTime: preferredVisitTimeSlot || undefined,
+          visitDate:
+            requestType === "request_to_book" && preferredVisitDate
+              ? preferredVisitDate
+              : undefined,
+          visitTime:
+            requestType === "request_to_book" && preferredVisitTimeSlot
+              ? preferredVisitTimeSlot
+              : undefined,
           message: message.trim() || undefined,
           guestCount: guestCount ? Number(guestCount) : undefined,
           customerName: customerName.trim(),
@@ -1069,7 +1076,11 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
 
             {/* 2. Guest Count & Preferred Visit Slot */}
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={`grid grid-cols-1 gap-3 ${
+                  requestType === "request_to_book" ? "sm:grid-cols-2" : ""
+                }`}
+              >
                 <div>
                   <label
                     htmlFor="enquiry-guest-count"
@@ -1090,55 +1101,59 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="enquiry-visit-date"
-                    className="block text-[11px] uppercase font-bold text-foreground mb-1"
-                  >
-                    Preferred Visit / Call Date
-                  </label>
-                  <input
-                    id="enquiry-visit-date"
-                    type="date"
-                    min={new Date().toISOString().split("T")[0]}
-                    value={preferredVisitDate}
-                    onChange={(e) => setPreferredVisitDate(e.target.value)}
-                    className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:border-primary outline-hidden"
-                  />
-                </div>
+                {requestType === "request_to_book" && (
+                  <div>
+                    <label
+                      htmlFor="enquiry-visit-date"
+                      className="block text-[11px] uppercase font-bold text-foreground mb-1"
+                    >
+                      Preferred Visit / Call Date
+                    </label>
+                    <input
+                      id="enquiry-visit-date"
+                      type="date"
+                      min={new Date().toISOString().split("T")[0]}
+                      value={preferredVisitDate}
+                      onChange={(e) => setPreferredVisitDate(e.target.value)}
+                      className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:border-primary outline-hidden"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Visit Time Window */}
-              <div>
-                <label
-                  htmlFor="enquiry-visit-slot"
-                  className="block text-[11px] uppercase font-bold text-foreground mb-1"
-                >
-                  Preferred Time Window
-                </label>
-                <select
-                  id="enquiry-visit-slot"
-                  value={preferredVisitTimeSlot}
-                  onChange={(e) => setPreferredVisitTimeSlot(e.target.value)}
-                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:border-primary outline-hidden cursor-pointer"
-                >
-                  <option value="10:00 AM - 12:00 PM (Morning Slot)">
-                    ☀️ Morning Slot (10:00 AM - 12:00 PM)
-                  </option>
-                  <option value="12:00 PM - 02:00 PM (Early Afternoon)">
-                    🌤️ Early Afternoon (12:00 PM - 02:00 PM)
-                  </option>
-                  <option value="02:00 PM - 04:00 PM (Late Afternoon)">
-                    ⛅ Late Afternoon (02:00 PM - 04:00 PM)
-                  </option>
-                  <option value="04:00 PM - 06:00 PM (Evening Slot)">
-                    🌇 Evening Slot (04:00 PM - 06:00 PM)
-                  </option>
-                  <option value="06:00 PM - 08:00 PM (Night Slot)">
-                    🌙 Night Slot (06:00 PM - 08:00 PM)
-                  </option>
-                </select>
-              </div>
+              {requestType === "request_to_book" && (
+                <div>
+                  <label
+                    htmlFor="enquiry-visit-slot"
+                    className="block text-[11px] uppercase font-bold text-foreground mb-1"
+                  >
+                    Preferred Time Window
+                  </label>
+                  <select
+                    id="enquiry-visit-slot"
+                    value={preferredVisitTimeSlot}
+                    onChange={(e) => setPreferredVisitTimeSlot(e.target.value)}
+                    className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:border-primary outline-hidden cursor-pointer"
+                  >
+                    <option value="10:00 AM - 12:00 PM (Morning Slot)">
+                      ☀️ Morning Slot (10:00 AM - 12:00 PM)
+                    </option>
+                    <option value="12:00 PM - 02:00 PM (Early Afternoon)">
+                      🌤️ Early Afternoon (12:00 PM - 02:00 PM)
+                    </option>
+                    <option value="02:00 PM - 04:00 PM (Late Afternoon)">
+                      ⛅ Late Afternoon (02:00 PM - 04:00 PM)
+                    </option>
+                    <option value="04:00 PM - 06:00 PM (Evening Slot)">
+                      🌇 Evening Slot (04:00 PM - 06:00 PM)
+                    </option>
+                    <option value="06:00 PM - 08:00 PM (Night Slot)">
+                      🌙 Night Slot (06:00 PM - 08:00 PM)
+                    </option>
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* 3. Name & Email (UI-only field with no backend persistence) */}
@@ -1303,8 +1318,9 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
                   onCheckedChange={(c) => setConsentGiven(c === true)}
                 />
                 <span className="text-[11px] text-foreground leading-snug font-medium">
-                  I agree that my name and contact number (+91 {phonePrimary || "XXXXXXXXXX"}) will
-                  be shared directly with{" "}
+                  I agree that my name and contact number
+                  {phonePrimary.trim() ? ` (+91 ${phonePrimary.trim()})` : ""} will be shared
+                  directly with{" "}
                   <span className="font-bold text-foreground">{targetVendorName}</span> so they can
                   contact me about this event request.
                 </span>
@@ -1320,12 +1336,12 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
             )}
 
             {/* Submit Button */}
-            <div className="pt-2">
+            <div className="pt-2 space-y-1.5">
               <button
                 id="submit-enquiry-button"
                 type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-primary hover:bg-primary-dark text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer disabled:opacity-50"
+                disabled={isSubmitting || !consentGiven}
+                className="w-full py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-primary hover:bg-primary-dark text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send className="w-4 h-4 text-accent" />
                 <span>
@@ -1334,6 +1350,11 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
                     : `Send Request to ${targetVendorName}`}
                 </span>
               </button>
+              {!consentGiven && !isSubmitting && (
+                <p className="text-[11px] text-muted-foreground text-center">
+                  Tick the consent box above to share your contact number and send this request.
+                </p>
+              )}
             </div>
           </form>
         )}
