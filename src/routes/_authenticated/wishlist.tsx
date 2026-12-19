@@ -12,6 +12,16 @@ import { Heart, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   component: WishlistPage,
+  loader: async ({ context }) => {
+    try {
+      await context.queryClient.ensureQueryData({
+        queryKey: ["wishlist"],
+        queryFn: () => getWishlist(),
+      });
+    } catch {
+      // Fall back to WishlistPage's existing client useQuery error handling
+    }
+  },
   head: () => ({
     meta: [
       { title: "My wishlist | Celebratz" },

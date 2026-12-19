@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { AlertCircle, ChevronLeft, Gift, Star } from "lucide-react";
+import { AlertCircle, Gift, Star } from "lucide-react";
 import { AvailabilityMonthGrid } from "@/components/AvailabilityMonthGrid";
+import { BackButton } from "@/components/BackButton";
 import { getPackageBySlug } from "@/lib/packages.functions";
 import {
   computePackagePrice,
@@ -76,9 +77,7 @@ function PackageDetail() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-28 pt-4 md:pb-12 md:pt-8">
-      <Link to="/packages" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="h-4 w-4" /> All packages
-      </Link>
+      <BackButton fallbackTo="/packages" />
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div>

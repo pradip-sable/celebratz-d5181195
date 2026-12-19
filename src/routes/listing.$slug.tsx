@@ -32,6 +32,7 @@ import { toggleWishlist, getWishlist } from "@/lib/engagement.functions";
 import { useComparison, toggleComparisonId } from "@/hooks/useComparison";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { AvailabilityMonthGrid } from "@/components/AvailabilityMonthGrid";
+import { BackButton } from "@/components/BackButton";
 import { getDaysAgoText } from "@/components/ListingCard";
 import { PackageCard } from "@/components/PackageCard";
 import { effectiveListingPrice, formatInr, unitLabel, type AvailabilityState } from "@/lib/pricing";
@@ -219,12 +220,7 @@ function ListingPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-28 pt-4 md:pb-12 md:pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/search"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ChevronLeft className="h-4 w-4" /> Back to search
-        </Link>
+        <BackButton fallbackTo="/search" />
 
         {/* Action Buttons: Share, Compare, Wishlist */}
         <div className="flex items-center gap-2">
