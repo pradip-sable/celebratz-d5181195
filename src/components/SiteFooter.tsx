@@ -66,6 +66,11 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link to="/packages" className="hover:text-accent transition-colors">
+                  Curated Packages
+                </Link>
+              </li>
             </ul>
           </div>
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { addDays, format } from "date-fns";
 import { Calendar, Sparkles } from "lucide-react";
@@ -159,17 +159,34 @@ function PackagesIndex() {
           <h3 className="font-serif text-xl font-bold text-foreground">
             No Bundled Packages Found
           </h3>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            There are currently no active packages for the selected celebration filter. Try
-            selecting &quot;All Celebrations&quot; or explore individual vendor services.
-          </p>
-          <button
-            type="button"
-            onClick={() => setSelectedEventType("all")}
-            className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-dark"
-          >
-            View All Packages
-          </button>
+          {(packages ?? []).length === 0 ? (
+            <>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                There are currently no active bundled packages available. Explore individual Pune
+                vendor listings for your celebration.
+              </p>
+              <Link
+                to="/search"
+                className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-dark"
+              >
+                Browse vendor listings
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                There are currently no active packages for the selected celebration filter. Try
+                selecting &quot;All Celebrations&quot; or explore individual vendor services.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedEventType("all")}
+                className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-dark"
+              >
+                View All Packages
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { Suspense } from "react";
 
+type MyRequest = Awaited<ReturnType<typeof getMyRequests>>[number];
+
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
   loader: async ({ context }) => {
@@ -96,13 +98,13 @@ function DashboardContent() {
         </div>
       ) : (
         <div className="space-y-3">
-          {requests.map((req: any) => {
+          {requests.map((req: MyRequest) => {
             const isEventPast = Boolean(req.event_date && req.event_date <= todayStr);
             const isAccepted = req.status === "accepted";
             const hasReviewed = (reviewData?.reviews ?? []).some((r: any) => r.request_id === req.id);
 
             const sortedMedia = (req.listing?.listing_media ?? []).slice().sort(
-              (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)
+              (a, b) => (a.position ?? 0) - (b.position ?? 0)
             );
             const thumbnailPath = sortedMedia[0]?.storage_path;
             const thumbnailUrl = thumbnailPath ? resolveMediaUrl(thumbnailPath) : null;
@@ -119,7 +121,7 @@ function DashboardContent() {
 
             // Latest vendor reply (latest message where sender_id !== req.customer_id)
             const vendorMessages = (req.request_messages ?? []).filter(
-              (m: any) => m.sender_id !== req.customer_id
+              (m) => m.sender_id !== req.customer_id
             );
             const latestVendorReply = vendorMessages[vendorMessages.length - 1];
 
@@ -197,9 +199,19 @@ function DashboardContent() {
                         <span className="text-[10px] font-bold uppercase text-muted-foreground block">
                           {req.package ? "Requested Combo Bundle" : "Requested Package Tier"}
                         </span>
-                        <span className="font-serif font-bold text-foreground truncate block">
-                          {req.package?.name || req.tier?.name}
-                        </span>
+                        {req.package?.slug ? (
+                          <Link
+                            to="/packages/$slug"
+                            params={{ slug: req.package.slug }}
+                            className="font-serif font-bold text-foreground hover:text-primary transition-colors truncate block"
+                          >
+                            {req.package.name}
+                          </Link>
+                        ) : (
+                          <span className="font-serif font-bold text-foreground truncate block">
+                            {req.package?.name || req.tier?.name}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

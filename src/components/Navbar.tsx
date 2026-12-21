@@ -17,6 +17,7 @@ import {
   User as UserIcon,
   Bell,
   ListOrdered,
+  Package,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -200,7 +201,7 @@ export function Navbar() {
         </div>
 
         {/* Quick Search / Locality pill on Desktop with Autocomplete */}
-        <div ref={searchBoxRef} className="relative hidden md:flex items-center flex-1 max-w-lg mx-4">
+        <div ref={searchBoxRef} className="relative hidden md:flex items-center flex-1 max-w-lg mx-2 xl:mx-4">
           <form
             onSubmit={handleSearchSubmit}
             className="w-full flex items-center bg-muted/90 rounded-full border border-border/80 px-3.5 py-2 text-sm hover:border-border focus-within:border-primary focus-within:bg-white dark:focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20 transition-all shadow-inner"
@@ -287,11 +288,11 @@ export function Navbar() {
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-foreground">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-6 shrink-0 text-sm font-medium text-foreground">
           <Link
             to="/search"
             suppressHydrationWarning
-            className={`hover:text-primary transition-colors ${
+            className={`whitespace-nowrap hover:text-primary transition-colors ${
               hasMounted && pathname === "/search"
                 ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
                 : ""
@@ -301,9 +302,22 @@ export function Navbar() {
           </Link>
 
           <Link
+            to="/packages"
+            suppressHydrationWarning
+            className={`whitespace-nowrap flex items-center gap-1.5 hover:text-primary transition-colors ${
+              hasMounted && pathname.startsWith("/packages")
+                ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
+                : ""
+            }`}
+          >
+            <Package className="w-4 h-4" />
+            <span>Packages</span>
+          </Link>
+
+          <Link
             to="/compare"
             suppressHydrationWarning
-            className={`flex items-center gap-1 hover:text-primary transition-colors ${
+            className={`whitespace-nowrap flex items-center gap-1 hover:text-primary transition-colors ${
               hasMounted && pathname === "/compare"
                 ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
                 : ""
@@ -317,7 +331,7 @@ export function Navbar() {
             <Link
               to="/vendor"
               suppressHydrationWarning
-              className={`flex items-center gap-1.5 hover:text-primary transition-colors ${
+              className={`whitespace-nowrap flex items-center gap-1.5 hover:text-primary transition-colors ${
                 hasMounted && pathname.startsWith("/vendor")
                   ? "text-primary font-bold border-b-2 border-accent pb-0.5"
                   : ""
@@ -330,7 +344,7 @@ export function Navbar() {
             <Link
               to="/wishlist"
               suppressHydrationWarning
-              className={`flex items-center gap-1.5 hover:text-primary transition-colors ${
+              className={`whitespace-nowrap flex items-center gap-1.5 hover:text-primary transition-colors ${
                 hasMounted && pathname === "/wishlist" ? "text-primary font-bold" : ""
               }`}
             >
@@ -355,12 +369,12 @@ export function Navbar() {
         </nav>
 
         {/* Action Controls & Role Portals */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           {!signedIn ? (
             <div className="flex items-center gap-2">
               <Link
                 to="/for-vendors"
-                className="hidden sm:flex items-center gap-1 text-xs text-accent hover:underline font-semibold px-2 py-1"
+                className="hidden sm:flex items-center gap-1 text-xs text-accent hover:underline font-semibold px-2 py-1 whitespace-nowrap"
               >
                 <Sparkles className="w-3 h-3 text-accent" />
                 <span>List Business</span>
@@ -368,7 +382,7 @@ export function Navbar() {
               <Link
                 to="/auth"
                 suppressHydrationWarning
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all cursor-pointer shadow-2xs"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
                 title="Sign in with Google, Mobile or Email"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -522,7 +536,7 @@ export function Navbar() {
           {signedIn && userRole === "vendor" && (
             <Link
               to="/vendor"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent text-accent-foreground hover:bg-accent-dark shadow-xs transition-all"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-accent text-accent-foreground hover:bg-accent-dark shadow-xs transition-all whitespace-nowrap"
             >
               <Store className="w-3.5 h-3.5" />
               <span>Vendor Studio</span>
@@ -640,6 +654,19 @@ export function Navbar() {
                   className="p-3 rounded-xl text-left bg-muted/50 hover:bg-muted text-foreground transition-colors"
                 >
                   🔍 Browse Listings
+                </Link>
+                <Link
+                  to="/packages"
+                  suppressHydrationWarning
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`p-3 rounded-xl text-left flex items-center gap-2 transition-colors ${
+                    hasMounted && pathname.startsWith("/packages")
+                      ? "bg-primary/10 text-primary font-bold"
+                      : "bg-muted/50 hover:bg-muted text-foreground"
+                  }`}
+                >
+                  <Package className="w-3.5 h-3.5 shrink-0" />
+                  <span>Packages</span>
                 </Link>
                 <Link
                   to="/compare"
