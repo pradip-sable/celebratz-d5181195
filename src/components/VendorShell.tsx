@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus } from "lucide-react";
 import { getVendorDashboard } from "@/lib/dashboard.functions";
 import { getMyPackages } from "@/lib/packages.functions";
+import { tierCount } from "@/lib/pricing";
 
 interface VendorShellProps {
   children: React.ReactNode;
@@ -30,11 +31,16 @@ export function VendorShell({ children }: VendorShellProps) {
   const listings = dashboardData?.listings ?? [];
   const leads = dashboardData?.leads ?? [];
   const packages = packagesData?.packages ?? [];
+  const vendorListings = packagesData?.vendorListings ?? [];
+  const intraListingTierCount = vendorListings.reduce(
+    (sum, listing) => sum + tierCount(listing),
+    0,
+  );
 
   const totalLeadsCount = leads.length;
   const pendingLeadsCount = leads.filter((l: any) => l.status === "new").length;
   const listingsCount = listings.length;
-  const packagesCount = packages.length;
+  const packagesCount = packages.length + intraListingTierCount;
   const firstListingId = listings[0]?.id;
 
   const isOverviewActive = pathname === "/vendor" || pathname === "/vendor/";

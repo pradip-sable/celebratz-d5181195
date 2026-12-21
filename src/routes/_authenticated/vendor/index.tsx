@@ -154,7 +154,7 @@ function VendorHome() {
           ) : (
             <div className="space-y-2.5">
               {data.leads.slice(0, 5).map((lead: any) => {
-                const customerDisplay = lead.customer_name || lead.phone_snapshot || "Customer";
+                const customerDisplay = lead.customer_name?.trim() || "Guest Customer";
                 const isPackage = Boolean(lead.package_id || lead.package?.name);
                 const targetTitle = isPackage
                   ? lead.package?.name || "Package"
@@ -171,7 +171,7 @@ function VendorHome() {
                         <span className="text-muted-foreground">
                           &bull; {lead.event_type ? lead.event_type : String(lead.kind).replace("_", " ")}
                           {lead.event_date ? ` (${lead.event_date})` : ""}
-                          {lead.phone_snapshot ? ` &bull; ${lead.phone_snapshot}` : ""}
+                          {lead.phone_snapshot ? ` • ${lead.phone_snapshot}` : ""}
                         </span>
                         <span className="text-foreground font-semibold">&rarr; {targetTitle}</span>
                         {lead.tier?.name && (

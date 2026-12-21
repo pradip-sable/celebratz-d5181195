@@ -36,9 +36,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useHasMounted } from "@/hooks/useHasMounted";
 
 export function Navbar() {
   const { pathname } = useLocation();
+  const hasMounted = useHasMounted();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -288,8 +290,11 @@ export function Navbar() {
         <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-foreground">
           <Link
             to="/search"
+            suppressHydrationWarning
             className={`hover:text-primary transition-colors ${
-              pathname === "/search" ? "text-primary font-semibold border-b-2 border-accent pb-0.5" : ""
+              hasMounted && pathname === "/search"
+                ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
+                : ""
             }`}
           >
             Explore Vendors
@@ -297,8 +302,9 @@ export function Navbar() {
 
           <Link
             to="/compare"
+            suppressHydrationWarning
             className={`flex items-center gap-1 hover:text-primary transition-colors ${
-              pathname === "/compare"
+              hasMounted && pathname === "/compare"
                 ? "text-primary font-semibold border-b-2 border-accent pb-0.5"
                 : ""
             }`}
@@ -310,8 +316,11 @@ export function Navbar() {
           {userRole === "vendor" ? (
             <Link
               to="/vendor"
+              suppressHydrationWarning
               className={`flex items-center gap-1.5 hover:text-primary transition-colors ${
-                pathname.startsWith("/vendor") ? "text-primary font-bold border-b-2 border-accent pb-0.5" : ""
+                hasMounted && pathname.startsWith("/vendor")
+                  ? "text-primary font-bold border-b-2 border-accent pb-0.5"
+                  : ""
               }`}
             >
               <Store className="w-4 h-4 text-accent" />
@@ -320,11 +329,18 @@ export function Navbar() {
           ) : (
             <Link
               to="/wishlist"
+              suppressHydrationWarning
               className={`flex items-center gap-1.5 hover:text-primary transition-colors ${
-                pathname === "/wishlist" ? "text-primary font-bold" : ""
+                hasMounted && pathname === "/wishlist" ? "text-primary font-bold" : ""
               }`}
             >
-              <Heart className={`w-4 h-4 ${pathname === "/wishlist" ? "fill-destructive text-destructive" : "text-destructive"}`} />
+              <Heart
+                className={`w-4 h-4 ${
+                  hasMounted && pathname === "/wishlist"
+                    ? "fill-destructive text-destructive"
+                    : "text-destructive"
+                }`}
+              />
               <span>Wishlist</span>
               {wishlistCount > 0 && (
                 <Badge
@@ -351,6 +367,7 @@ export function Navbar() {
               </Link>
               <Link
                 to="/auth"
+                suppressHydrationWarning
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all cursor-pointer shadow-2xs"
                 title="Sign in with Google, Mobile or Email"
               >
@@ -626,9 +643,10 @@ export function Navbar() {
                 </Link>
                 <Link
                   to="/compare"
+                  suppressHydrationWarning
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`p-3 rounded-xl text-left flex items-center justify-between transition-colors ${
-                    pathname === "/compare"
+                    hasMounted && pathname === "/compare"
                       ? "bg-primary/10 text-primary font-bold"
                       : "bg-muted/50 hover:bg-muted text-foreground"
                   }`}

@@ -7,9 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyRequests } from "@/lib/dashboard.functions";
 import { getVendorLeads } from "@/lib/vendor.functions";
 import { getWishlist } from "@/lib/engagement.functions";
+import { useHasMounted } from "@/hooks/useHasMounted";
 
 export function MobileBottomNav() {
   const { pathname } = useLocation();
+  const hasMounted = useHasMounted();
   const [session, setSession] = useState<any>(null);
 
   const fetchMyRequests = useServerFn(getMyRequests);
@@ -81,23 +83,27 @@ export function MobileBottomNav() {
 
   const wishlistCount = wishlistData?.length ?? 0;
 
-  // Active state detection based on current TanStack Router pathname
-  const isHomeActive = pathname === "/";
-  const isSearchActive = pathname.startsWith("/search");
+  // Active state detection based on current TanStack Router pathname (deferred until mounted to match SSR)
+  const isHomeActive = hasMounted && pathname === "/";
+  const isSearchActive = hasMounted && pathname.startsWith("/search");
 
   const isRequestsActive =
-    (userRole === "vendor" && pathname.startsWith("/vendor/leads")) ||
-    (userRole === "admin" && pathname.startsWith("/admin")) ||
-    (userRole === "customer" && pathname.startsWith("/dashboard"));
+    hasMounted &&
+    ((userRole === "vendor" && pathname.startsWith("/vendor/leads")) ||
+      (userRole === "admin" && pathname.startsWith("/admin")) ||
+      (userRole === "customer" && pathname.startsWith("/dashboard")));
 
   const isVendorListingsActive =
-    userRole === "vendor" && (pathname === "/vendor" || pathname.startsWith("/vendor/listings"));
+    hasMounted &&
+    userRole === "vendor" &&
+    (pathname === "/vendor" || pathname.startsWith("/vendor/listings"));
 
-  const isWishlistActive = pathname.startsWith("/wishlist");
+  const isWishlistActive = hasMounted && pathname.startsWith("/wishlist");
 
   const isProfileActive =
-    (userRole === "vendor" && pathname.startsWith("/vendor/profile")) ||
-    (userRole !== "vendor" && pathname.startsWith("/account/profile"));
+    hasMounted &&
+    ((userRole === "vendor" && pathname.startsWith("/vendor/profile")) ||
+      (userRole !== "vendor" && pathname.startsWith("/account/profile")));
 
   // Destination route for Tab 3 depending on user role
   const requestsDestination =
@@ -112,6 +118,7 @@ export function MobileBottomNav() {
         {/* 1. Home */}
         <Link
           to="/"
+          suppressHydrationWarning
           className={`flex flex-col items-center justify-center w-14 py-1 rounded-lg transition-colors ${
             isHomeActive ? "text-primary font-bold" : "text-muted-foreground hover:text-foreground"
           }`}
@@ -123,6 +130,7 @@ export function MobileBottomNav() {
         {/* 2. Search / Explore */}
         <Link
           to="/search"
+          suppressHydrationWarning
           className={`flex flex-col items-center justify-center w-14 py-1 rounded-lg transition-colors ${
             isSearchActive
               ? "text-primary font-bold"
@@ -136,6 +144,7 @@ export function MobileBottomNav() {
         {/* 3. My Bookings / Enquiries / Admin */}
         <Link
           to={requestsDestination}
+          suppressHydrationWarning
           className={`relative flex flex-col items-center justify-center w-16 py-1 rounded-lg transition-colors ${
             isRequestsActive
               ? "text-primary font-bold"
@@ -177,6 +186,7 @@ export function MobileBottomNav() {
         {userRole === "vendor" ? (
           <Link
             to="/vendor"
+            suppressHydrationWarning
             className={`relative flex flex-col items-center justify-center w-14 py-1 rounded-lg transition-colors ${
               isVendorListingsActive
                 ? "text-secondary font-bold"
@@ -193,6 +203,7 @@ export function MobileBottomNav() {
         ) : (
           <Link
             to="/wishlist"
+            suppressHydrationWarning
             className={`relative flex flex-col items-center justify-center w-14 py-1 rounded-lg transition-colors ${
               isWishlistActive
                 ? "text-rose font-bold"
@@ -216,6 +227,7 @@ export function MobileBottomNav() {
         {/* 5. Profile / Overview */}
         <Link
           to={profileDestination}
+          suppressHydrationWarning
           className={`flex flex-col items-center justify-center w-14 py-1 rounded-lg transition-colors ${
             isProfileActive
               ? "text-primary font-bold"

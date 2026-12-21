@@ -221,6 +221,10 @@ function NewListing() {
             if (photos.length === 0) {
               setPhotoError("Please add at least one photo before submitting.");
               toast.error("Please add at least one photo");
+              setTimeout(() => {
+                const el = document.getElementById("listing-photos-section");
+                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }, 0);
               return;
             }
             if (!eventTypeIds.length) {

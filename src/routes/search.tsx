@@ -173,7 +173,7 @@ function SearchPage() {
                 : "bg-muted text-foreground hover:bg-muted"
             }`}
           >
-            ✨ All Categories ({listings.length})
+            ✨ All Categories
           </button>
           {homeData.categories.map((c) => {
             const isSelected = search.category === c.slug;
