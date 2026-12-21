@@ -22,7 +22,7 @@ export const getMyRequests = createServerFn({ method: "GET" })
       .select(`
         *,
         listing:listings(id, title, slug, category:categories(name), listing_media(storage_path, position)),
-        package:packages(name),
+        package:packages(name, slug),
         tier:listing_tiers(name),
         request_messages(id, sender_id, body, created_at)
       `)
