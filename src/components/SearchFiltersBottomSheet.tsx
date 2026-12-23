@@ -109,7 +109,7 @@ export const SearchFiltersBottomSheet: React.FC<SearchFiltersBottomSheetProps> =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-surface-dark/60 backdrop-blur-xs animate-in fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="filters-sheet-title"

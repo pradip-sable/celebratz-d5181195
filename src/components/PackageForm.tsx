@@ -257,7 +257,7 @@ export const PackageForm: React.FC<PackageFormProps> = ({
         className="rounded-3xl border border-border bg-card shadow-sm overflow-hidden"
       >
         {/* Banner Header */}
-        <div className="bg-gradient-to-r from-primary-dark via-primary to-accent-dark p-6 text-primary-foreground">
+        <div className="bg-gradient-to-r from-primary-dark via-primary to-accent-dark p-6 text-surface-dark-foreground">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/20 border border-accent/40 text-accent">
               <Layers className="h-5 w-5" />
@@ -266,12 +266,12 @@ export const PackageForm: React.FC<PackageFormProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-wider text-accent">
                 Multi-Service Package Builder
               </span>
-              <h1 className="font-serif text-xl font-bold text-white sm:text-2xl">
+              <h1 className="font-serif text-xl font-bold text-surface-dark-foreground sm:text-2xl">
                 {isEdit ? "Edit Combo Package" : "Create New Multi-Service Package"}
               </h1>
             </div>
           </div>
-          <p className="mt-2 text-xs text-white/80 max-w-2xl">
+          <p className="mt-2 text-xs text-surface-dark-foreground/80 max-w-2xl">
             Bundle two or more of your active celebration services into a single, cohesive package.
             Pune event hosts love one-stop solutions with guaranteed bundled savings.
           </p>

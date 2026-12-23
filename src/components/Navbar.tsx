@@ -170,7 +170,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
+    <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
       {/* Main Header */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand & City Selection */}
@@ -204,7 +204,7 @@ export function Navbar() {
         <div ref={searchBoxRef} className="relative hidden md:flex items-center flex-1 max-w-lg mx-2 xl:mx-4">
           <form
             onSubmit={handleSearchSubmit}
-            className="w-full flex items-center bg-muted/90 rounded-full border border-border/80 px-3.5 py-2 text-sm hover:border-border focus-within:border-primary focus-within:bg-white dark:focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20 transition-all shadow-inner"
+            className="w-full flex items-center bg-muted/90 rounded-full border border-border/80 px-3.5 py-2 text-sm hover:border-border focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20 transition-all shadow-inner"
           >
             <Search className="w-4 h-4 text-muted-foreground mr-2 shrink-0" />
             <input
@@ -229,7 +229,7 @@ export function Navbar() {
 
           {/* Search Suggestions Dropdown */}
           {isSearchFocused && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-card rounded-2xl shadow-xl border border-border p-3 z-50 space-y-3 animate-in fade-in">
+            <div className="absolute top-full left-0 right-0 mt-2 bg-card rounded-2xl shadow-xl border border-border p-3 z-50 space-y-3 animate-in fade-in">
               {/* Popular Example Searches */}
               <div>
                 <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1.5">
@@ -412,7 +412,7 @@ export function Navbar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-60 bg-white dark:bg-card rounded-2xl shadow-2xl border border-border py-1.5 z-50 text-foreground text-xs animate-in fade-in"
+                className="w-60 bg-card rounded-2xl shadow-2xl border border-border py-1.5 z-50 text-foreground text-xs animate-in fade-in"
               >
                 {/* User Header */}
                 <div className="px-3.5 py-2.5 bg-muted/40 rounded-t-xl mb-1">
@@ -546,7 +546,7 @@ export function Navbar() {
           {signedIn && userRole === "admin" && (
             <Link
               to="/admin"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-destructive text-white hover:opacity-90 shadow-xs transition-all"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-destructive text-destructive-foreground hover:opacity-90 shadow-xs transition-all"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Admin Console</span>
@@ -572,7 +572,7 @@ export function Navbar() {
               </SheetHeader>
 
               {/* Mobile Auth Banner */}
-              <div className="p-3.5 bg-primary rounded-2xl text-white flex items-center justify-between shadow-xs">
+              <div className="p-3.5 bg-primary rounded-2xl text-primary-foreground flex items-center justify-between shadow-xs">
                 {signedIn ? (
                   <>
                     <div className="flex items-center gap-2.5 min-w-0">

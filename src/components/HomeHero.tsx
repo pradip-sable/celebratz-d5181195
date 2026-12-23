@@ -163,7 +163,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
     <div className="space-y-12">
       {/* 1. Hero Header Section - 100% fidelity to source layout, gradient, and styling */}
       <section
-        className="relative overflow-hidden rounded-3xl bg-linear-to-br from-primary-dark via-black to-accent-dark text-white p-6 sm:p-10 lg:p-14 shadow-2xl border border-accent/40"
+        className="relative overflow-hidden rounded-3xl bg-linear-to-br from-primary-dark via-surface-dark to-accent-dark text-surface-dark-foreground p-6 sm:p-10 lg:p-14 shadow-2xl border border-accent/40"
       >
         {/* Subtle decorative motifs */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
@@ -188,7 +188,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
           {/* Prominent Multi-Segment Search Bar - button guaranteed inside form on all screen sizes */}
           <form
             onSubmit={handleSearchSubmit}
-            className="mt-8 bg-white/98 dark:bg-card rounded-3xl lg:rounded-full p-3 sm:p-4 lg:p-2 shadow-2xl border border-accent/40 max-w-5xl mx-auto flex flex-col lg:flex-row items-stretch lg:items-center gap-2 text-foreground text-left"
+            className="mt-8 bg-card/98 rounded-3xl lg:rounded-full p-3 sm:p-4 lg:p-2 shadow-2xl border border-accent/40 max-w-5xl mx-auto flex flex-col lg:flex-row items-stretch lg:items-center gap-2 text-foreground text-left"
           >
             {/* 1. Location Selector */}
             <div className="flex-1 min-w-0 flex items-center gap-2 px-3 py-1.5 lg:border-r border-border">
@@ -383,7 +383,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
                 key={cat.slug}
                 to="/category/$slug"
                 params={{ slug: cat.slug }}
-                className="group cursor-pointer bg-white dark:bg-card rounded-2xl p-4 border border-border hover:border-accent/80 hover:shadow-lg transition-all text-center flex flex-col items-center justify-between space-y-2 hover:-translate-y-1 select-none"
+                className="group cursor-pointer bg-card rounded-2xl p-4 border border-border hover:border-accent/80 hover:shadow-lg transition-all text-center flex flex-col items-center justify-between space-y-2 hover:-translate-y-1 select-none"
               >
                 <div className="p-3.5 rounded-2xl bg-muted/40 group-hover:bg-accent-subtle transition-colors border border-border-subtle group-hover:border-accent/30">
                   {getCategoryIcon(cat.slug)}
@@ -417,7 +417,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
               key={type.slug}
               to="/events/$slug"
               params={{ slug: type.slug }}
-              className="flex items-center justify-center gap-2 p-3 bg-white dark:bg-card rounded-xl border border-border hover:border-primary hover:bg-primary-subtle/40 text-foreground hover:text-primary font-semibold text-xs sm:text-sm transition-all shadow-2xs group"
+              className="flex items-center justify-center gap-2 p-3 bg-card rounded-xl border border-border hover:border-primary hover:bg-primary-subtle/40 text-foreground hover:text-primary font-semibold text-xs sm:text-sm transition-all shadow-2xs group"
             >
               <span>{type.name}</span>
               <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-transform" />
@@ -428,7 +428,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
 
       {/* 4. Why Celebratz - 100% matching source cards, subtle borders, semantic badges, and icons */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-        <div className="bg-white dark:bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
+        <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
           <div className="w-9 h-9 rounded-xl bg-primary-subtle text-primary flex items-center justify-center font-bold">
             <CheckCircle2 className="w-5 h-5 text-primary" />
           </div>
@@ -438,7 +438,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
+        <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
           <div className="w-9 h-9 rounded-xl bg-accent-subtle text-accent-dark flex items-center justify-center font-bold">
             <CalendarIcon className="w-5 h-5 text-accent" />
           </div>
@@ -448,7 +448,7 @@ export function HomeHero({ categories, eventTypes, areas }: HomeHeroProps) {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
+        <div className="bg-card p-5 rounded-2xl border border-border shadow-2xs space-y-2">
           <div className="w-9 h-9 rounded-xl bg-secondary-subtle text-secondary-dark flex items-center justify-center font-bold">
             <ShieldCheck className="w-5 h-5 text-secondary-dark" />
           </div>

@@ -16,10 +16,10 @@ export const ComparisonBar: React.FC = () => {
   const listingMap = new Map<string, ComparedListing>(listings.map((l) => [l.id, l]));
 
   return (
-    <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface-dark text-surface-dark-foreground rounded-2xl px-4 py-3 shadow-2xl border border-white/15 flex items-center gap-3 sm:gap-6 max-w-xl w-[92%] sm:w-auto animate-in fade-in slide-in-from-bottom-5 duration-200 backdrop-blur-md">
+    <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface-dark text-surface-dark-foreground rounded-2xl px-4 py-3 shadow-2xl border border-surface-dark-foreground/15 flex items-center gap-3 sm:gap-6 max-w-xl w-[92%] sm:w-auto animate-in fade-in slide-in-from-bottom-5 duration-200 backdrop-blur-md">
       <div className="flex items-center gap-2">
         <Scale className="w-5 h-5 text-accent shrink-0" />
-        <span className="text-xs font-bold text-white/70 hidden sm:inline">
+        <span className="text-xs font-bold text-surface-dark-foreground/70 hidden sm:inline">
           Compare ({comparisonIds.length}/3):
         </span>
       </div>
@@ -36,7 +36,7 @@ export const ComparisonBar: React.FC = () => {
               <img
                 src={coverUrl}
                 alt={item?.title || "Listing thumbnail"}
-                className="w-9 h-9 rounded-lg object-cover border border-white/20 bg-white/10"
+                className="w-9 h-9 rounded-lg object-cover border border-surface-dark-foreground/20 bg-surface-dark-foreground/10"
                 referrerPolicy="no-referrer"
               />
               <button
@@ -45,7 +45,7 @@ export const ComparisonBar: React.FC = () => {
                 aria-label={
                   item?.title ? `Remove ${item.title} from comparison` : "Remove from comparison"
                 }
-                className="absolute -top-1.5 -right-1.5 bg-neutral-900 text-white/70 hover:text-white rounded-full p-0.5 border border-white/20 transition-colors shadow-xs"
+                className="absolute -top-1.5 -right-1.5 bg-surface-dark text-surface-dark-foreground/70 hover:text-surface-dark-foreground rounded-full p-0.5 border border-surface-dark-foreground/20 transition-colors shadow-xs"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -54,7 +54,7 @@ export const ComparisonBar: React.FC = () => {
         })}
 
         {comparisonIds.length < 3 && (
-          <div className="text-[11px] text-white/50 italic hidden md:block whitespace-nowrap">
+          <div className="text-[11px] text-surface-dark-foreground/50 italic hidden md:block whitespace-nowrap">
             + Select up to {3 - comparisonIds.length} more
           </div>
         )}
@@ -64,7 +64,7 @@ export const ComparisonBar: React.FC = () => {
         <button
           type="button"
           onClick={clearComparison}
-          className="text-white/70 hover:text-white text-xs px-2 py-1 transition-colors"
+          className="text-surface-dark-foreground/70 hover:text-surface-dark-foreground text-xs px-2 py-1 transition-colors"
         >
           Clear
         </button>
@@ -279,12 +279,12 @@ export const ComparisonView: React.FC = () => {
                           type="button"
                           onClick={() => removeComparison(item.id)}
                           aria-label={`Remove ${item.title} from comparison`}
-                          className="absolute top-2 right-2 p-1.5 bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
+                          className="absolute top-2 right-2 p-1.5 bg-surface-dark/60 text-surface-dark-foreground rounded-full hover:bg-surface-dark/80 transition-colors"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                         {locality && (
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-black/70 text-accent">
+                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-surface-dark/70 text-accent">
                             {locality}
                           </span>
                         )}

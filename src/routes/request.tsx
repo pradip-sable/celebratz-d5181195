@@ -179,8 +179,8 @@ function RequestPage() {
   if (submitted) {
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
-          <Check className="h-7 w-7 text-emerald-700" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-subtle">
+          <Check className="h-7 w-7 text-success" />
         </div>
         <h1 className="mt-4 font-serif text-xl font-semibold">Request sent!</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -237,7 +237,7 @@ function RequestPage() {
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-5 rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
         {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+          <div className="flex items-start gap-2 rounded-xl bg-destructive-subtle p-3 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             {error}
           </div>

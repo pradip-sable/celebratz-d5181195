@@ -273,7 +273,7 @@ function ListingPage() {
             />
 
             {/* "Photo X of Y" counter overlay */}
-            <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/60 text-white text-xs font-semibold backdrop-blur-xs select-none pointer-events-none z-10">
+            <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-surface-dark/60 text-surface-dark-foreground text-xs font-semibold backdrop-blur-xs select-none pointer-events-none z-10">
               Photo {activeImage + 1} of {images.length}
             </div>
 
@@ -281,7 +281,7 @@ function ListingPage() {
             <button
               type="button"
               onClick={() => setIsLightboxOpen(true)}
-              className="absolute bottom-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium z-10 shadow-sm"
+              className="absolute bottom-3 right-3 p-2 rounded-xl bg-surface-dark/60 hover:bg-surface-dark/80 text-surface-dark-foreground backdrop-blur-xs transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium z-10 shadow-sm"
               title="View fullscreen photo"
             >
               <Maximize2 className="h-4 w-4" />
@@ -357,10 +357,10 @@ function ListingPage() {
                 </p>
               </div>
               {listing.rating_avg ? (
-                <div className="flex items-center gap-1 rounded-xl bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                <div className="flex items-center gap-1 rounded-xl bg-gold-light px-3 py-1.5 text-sm font-medium text-gold-dark">
+                  <Star className="h-4 w-4 fill-gold text-gold" />
                   {Number(listing.rating_avg).toFixed(1)}
-                  <span className="text-amber-600/70">({listing.review_count})</span>
+                  <span className="text-gold-dark/75">({listing.review_count})</span>
                 </div>
               ) : null}
             </div>
@@ -473,7 +473,7 @@ function ListingPage() {
                       <div className="flex items-center justify-between">
                         <span className="font-medium">{review.profiles?.full_name ?? "Customer"}</span>
                         <span className="flex items-center gap-1 text-sm font-medium">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          <Star className="h-3.5 w-3.5 fill-gold text-gold" />
                           {review.rating}
                         </span>
                       </div>
@@ -576,19 +576,19 @@ function ListingPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Photo gallery lightbox"
-          className="fixed inset-0 z-50 flex flex-col justify-between bg-black/95 p-3 sm:p-6 backdrop-blur-md animate-in fade-in select-none"
+          className="fixed inset-0 z-50 flex flex-col justify-between bg-surface-dark/95 p-3 sm:p-6 backdrop-blur-md animate-in fade-in select-none"
           onClick={() => setIsLightboxOpen(false)}
         >
           {/* Top Bar */}
           <div
-            className="flex items-center justify-between text-white pb-3 z-10"
+            className="flex items-center justify-between text-surface-dark-foreground pb-3 z-10"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold backdrop-blur-xs">
+              <span className="px-3 py-1 rounded-full bg-surface-dark-foreground/10 text-surface-dark-foreground text-xs font-semibold backdrop-blur-xs">
                 Photo {activeImage + 1} of {images.length}
               </span>
-              <span className="text-xs text-white/70 hidden sm:inline truncate max-w-md">
+              <span className="text-xs text-surface-dark-foreground/70 hidden sm:inline truncate max-w-md">
                 {listing.title}
               </span>
             </div>
@@ -596,7 +596,7 @@ function ListingPage() {
             <button
               type="button"
               onClick={() => setIsLightboxOpen(false)}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              className="p-2 rounded-xl bg-surface-dark-foreground/10 hover:bg-surface-dark-foreground/20 text-surface-dark-foreground transition-colors cursor-pointer"
               title="Close fullscreen view (Esc)"
               aria-label="Close fullscreen view"
             >
@@ -620,7 +620,7 @@ function ListingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveImage((i) => (i === 0 ? images.length - 1 : i - 1))}
-                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/60 hover:bg-black/80 text-white p-3 backdrop-blur-xs transition-colors cursor-pointer"
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 rounded-full bg-surface-dark/60 hover:bg-surface-dark/80 text-surface-dark-foreground p-3 backdrop-blur-xs transition-colors cursor-pointer"
                   title="Previous photo (Left arrow)"
                   aria-label="Previous photo"
                 >
@@ -629,7 +629,7 @@ function ListingPage() {
                 <button
                   type="button"
                   onClick={() => setActiveImage((i) => (i === images.length - 1 ? 0 : i + 1))}
-                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/60 hover:bg-black/80 text-white p-3 backdrop-blur-xs transition-colors cursor-pointer"
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 rounded-full bg-surface-dark/60 hover:bg-surface-dark/80 text-surface-dark-foreground p-3 backdrop-blur-xs transition-colors cursor-pointer"
                   title="Next photo (Right arrow)"
                   aria-label="Next photo"
                 >
@@ -670,7 +670,7 @@ function ListingPage() {
           role="dialog"
           aria-modal="true"
           aria-label="Share celebration listing"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-surface-dark/80 backdrop-blur-xs animate-in fade-in"
           onClick={() => setIsShareModalOpen(false)}
         >
           <div

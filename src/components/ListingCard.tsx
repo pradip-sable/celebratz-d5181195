@@ -263,7 +263,7 @@ export function ListingCard({
         />
 
         {/* Gradient Shadow Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-surface-dark/70 via-transparent to-surface-dark/20" />
 
         {/* Top Badges */}
         <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -282,13 +282,13 @@ export function ListingCard({
           type="button"
           onClick={handleWishlistClick}
           aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
-          className="absolute top-3 right-3 p-2 rounded-full bg-white/90 hover:bg-white text-foreground hover:text-destructive backdrop-blur-xs shadow-md transition-transform active:scale-90 cursor-pointer"
+          className="absolute top-3 right-3 p-2 rounded-full bg-card/90 hover:bg-card text-foreground hover:text-destructive backdrop-blur-xs shadow-md transition-transform active:scale-90 cursor-pointer"
         >
           <Heart className={`w-4 h-4 ${isSaved ? "fill-destructive text-destructive" : ""}`} />
         </button>
 
         {/* Bottom Locality & Staleness info over image */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-xs">
+        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-surface-dark-foreground text-xs">
           <a
             href={getGoogleMapsDirectionsUrl({
               title: listing.title,
@@ -310,7 +310,7 @@ export function ListingCard({
             className={`px-2 py-0.5 rounded-md text-[10px] font-semibold backdrop-blur-xs ${
               isStale
                 ? "bg-primary-dark/80 text-accent border border-accent/40"
-                : "bg-black/50 text-white/90"
+                : "bg-surface-dark/50 text-surface-dark-foreground/90"
             }`}
           >
             {daysAgoText}

@@ -416,17 +416,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const content = (
     <div
-      className={`bg-white dark:bg-card rounded-3xl border border-border shadow-2xl overflow-hidden ${
+      className={`bg-card rounded-3xl border border-border shadow-2xl overflow-hidden ${
         asPage ? "max-w-2xl mx-auto my-6" : "w-full max-w-xl max-h-[92vh] flex flex-col"
       }`}
     >
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-primary-dark via-primary to-accent-dark p-6 text-white relative shrink-0">
+      <div className="bg-gradient-to-r from-primary-dark via-primary to-accent-dark p-6 text-surface-dark-foreground relative shrink-0">
         {!asPage && onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 text-white/70 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+            className="absolute top-4 right-4 text-surface-dark-foreground/70 hover:text-surface-dark-foreground p-1.5 rounded-full hover:bg-surface-dark-foreground/10 transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -434,9 +434,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         <div className="flex items-center gap-2.5 mb-2">
-          <div className="px-2.5 py-1.5 rounded-xl bg-white flex items-center gap-2 shadow-xs">
-            <div className="w-8 h-8 rounded-lg bg-primary-dark flex items-center justify-center text-white font-brand text-sm shadow-xs border border-primary-dark/20 shrink-0">
-              <span className="lowercase text-white">c</span>
+          <div className="px-2.5 py-1.5 rounded-xl bg-card flex items-center gap-2 shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-primary-dark flex items-center justify-center text-surface-dark-foreground font-brand text-sm shadow-xs border border-primary-dark/20 shrink-0">
+              <span className="lowercase text-surface-dark-foreground">c</span>
               <span className="text-accent -ml-0.5 text-[9px] font-black">&bull;</span>
             </div>
             <BrandName size="xl" weight="black" />
@@ -451,7 +451,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === "signup" && "Create your Celebratz account"}
           {mode === "forgot_password" && "Reset your password"}
         </h1>
-        <p className="text-xs text-white/80 mt-1">
+        <p className="text-xs text-surface-dark-foreground/80 mt-1">
           {mode === "login" &&
             "Access your booking requests, saved wishlist, reviews, and vendor studio."}
           {mode === "signup" &&
@@ -491,7 +491,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className={`flex-1 py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   loginMethod === "google"
-                    ? "bg-white dark:bg-card text-foreground shadow-xs font-bold"
+                    ? "bg-card text-foreground shadow-xs font-bold"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -524,7 +524,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className={`flex-1 py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   loginMethod === "mobile"
-                    ? "bg-white dark:bg-card text-foreground shadow-xs font-bold"
+                    ? "bg-card text-foreground shadow-xs font-bold"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -540,7 +540,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }}
                 className={`flex-1 py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   loginMethod === "email"
-                    ? "bg-white dark:bg-card text-foreground shadow-xs font-bold"
+                    ? "bg-card text-foreground shadow-xs font-bold"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -553,7 +553,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {loginMethod === "google" && (
               <div className="space-y-4 pt-1">
                 <div className="p-4 bg-muted/40 border border-border rounded-2xl space-y-3 text-center">
-                  <div className="w-12 h-12 rounded-full bg-white dark:bg-card shadow-xs border border-border flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 rounded-full bg-card shadow-xs border border-border flex items-center justify-center mx-auto">
                     <svg className="w-6 h-6" viewBox="0 0 24 24">
                       <path
                         fill="#4285F4"
@@ -583,7 +583,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
 
                   {!isCustomGoogle ? (
-                    <div className="flex items-center justify-between p-2.5 bg-white dark:bg-card rounded-xl border border-border text-left">
+                    <div className="flex items-center justify-between p-2.5 bg-card rounded-xl border border-border text-left">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-xs">
                           PS
@@ -611,7 +611,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={googleEmail}
                         onChange={(e) => setGoogleEmail(e.target.value)}
                         placeholder="you@gmail.com"
-                        className="w-full bg-white dark:bg-card border border-border rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-primary"
+                        className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-primary"
                       />
                     </div>
                   )}
@@ -620,7 +620,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="button"
                     onClick={handleGoogleLoginSubmit}
                     disabled={isLoading}
-                    className="w-full py-3 bg-white dark:bg-card border border-border hover:bg-muted/40 text-foreground rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="w-full py-3 bg-card border border-border hover:bg-muted/40 text-foreground rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     {isLoading ? (
                       <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />
@@ -670,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         onChange={(e) => setPhoneNumber(e.target.value)}
                         placeholder="98230 45678"
                         maxLength={12}
-                        className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                        className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                       />
                     </div>
                   </div>
@@ -733,7 +733,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                               value={digit}
                               onChange={(e) => handleOtpChange(idx, e.target.value)}
                               onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                              className="w-10 h-11 text-center font-bold text-base bg-muted/40 border border-border rounded-xl focus:border-primary focus:bg-white dark:focus:bg-card outline-hidden"
+                              className="w-10 h-11 text-center font-bold text-base bg-muted/40 border border-border rounded-xl focus:border-primary focus:bg-card outline-hidden"
                             />
                           ))}
                         </div>
@@ -769,7 +769,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                        className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                       />
                       <button
                         type="button"
@@ -820,7 +820,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="priya.sharma@example.com"
-                      className="w-full bg-muted/40 border border-border rounded-xl py-2.5 pl-9 pr-3 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                      className="w-full bg-muted/40 border border-border rounded-xl py-2.5 pl-9 pr-3 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                     />
                   </div>
                 </div>
@@ -850,7 +850,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full bg-muted/40 border border-border rounded-xl py-2.5 pl-9 pr-9 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                      className="w-full bg-muted/40 border border-border rounded-xl py-2.5 pl-9 pr-9 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                     />
                     <button
                       type="button"
@@ -961,7 +961,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="e.g. Royal Heritage Banquets, LensCraft Studio"
-                    className="w-full bg-white dark:bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
+                    className="w-full bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
                   />
                 </div>
 
@@ -973,7 +973,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <select
                       value={selectedCategory}
                       onChange={(e) => setSelectedCategory(e.target.value)}
-                      className="w-full bg-white dark:bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
+                      className="w-full bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
                     >
                       {CATEGORIES.map((cat) => (
                         <option key={cat.id} value={cat.id}>
@@ -990,7 +990,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <select
                       value={selectedLocality}
                       onChange={(e) => setSelectedLocality(e.target.value)}
-                      className="w-full bg-white dark:bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
+                      className="w-full bg-card border border-accent/40 rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-accent"
                     >
                       {PUNE_LOCALITIES.map((loc) => (
                         <option key={loc} value={loc}>
@@ -1014,7 +1014,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Priya Sharma"
-                className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
               />
             </div>
 
@@ -1029,7 +1029,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
                   placeholder="priya@example.com"
-                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                 />
               </div>
 
@@ -1042,7 +1042,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={signupPhone}
                   onChange={(e) => setSignupPhone(e.target.value)}
                   placeholder="+91 98230 45678"
-                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                 />
               </div>
             </div>
@@ -1059,7 +1059,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-white dark:focus:bg-card"
+                  className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium outline-hidden focus:border-primary focus:bg-card"
                 />
                 <button
                   type="button"
@@ -1137,7 +1137,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={recoveryInput}
                   onChange={(e) => setRecoveryInput(e.target.value)}
                   placeholder="priya.sharma@example.com or 9823045678"
-                  className="w-full bg-white dark:bg-card border border-border rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-primary"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground outline-hidden focus:border-primary"
                 />
               </div>
               <button
@@ -1213,7 +1213,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-dark/60 backdrop-blur-sm animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose?.();
