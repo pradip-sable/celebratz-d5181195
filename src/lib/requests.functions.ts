@@ -174,10 +174,20 @@ export const submitRequestAsUser = createServerFn({ method: "POST" })
     if (error) throw error;
 
 
-    await context.supabase
+    const { data: profile } = await context.supabase
       .from("profiles")
-      .update({ phone: data.customerPhone, full_name: data.customerName })
-      .eq("id", context.userId);
+      .select("full_name, phone")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    if (profile) {
+      const updates: { phone?: string; full_name?: string } = {};
+      if (profile.phone === null || profile.phone === "") updates.phone = data.customerPhone;
+      if (profile.full_name === null || profile.full_name === "") updates.full_name = data.customerName;
+      if (Object.keys(updates).length > 0) {
+        await context.supabase.from("profiles").update(updates).eq("id", context.userId);
+      }
+    }
 
     return { ok: true };
   });
