@@ -38,6 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useHasMounted } from "@/hooks/useHasMounted";
+import { saveComparisonIds } from "@/hooks/useComparison";
 
 export function Navbar() {
   const { pathname } = useLocation();
@@ -134,6 +135,7 @@ export function Navbar() {
   async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    saveComparisonIds([]);
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }

@@ -91,9 +91,10 @@ export function clearComparisonList(): void {
 }
 
 export function useComparison() {
-  const [comparisonIds, setComparisonIds] = useState<string[]>(() => getComparisonIds());
+  const [comparisonIds, setComparisonIds] = useState<string[]>([]);
 
   useEffect(() => {
+    setComparisonIds(getComparisonIds());
     const handleStorage = () => {
       setComparisonIds(getComparisonIds());
     };

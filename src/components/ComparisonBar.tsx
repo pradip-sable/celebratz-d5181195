@@ -262,6 +262,11 @@ export const ComparisonView: React.FC = () => {
                   .map((et) => et.event_types?.name)
                   .filter((name): name is string => Boolean(name));
 
+                const reviewCount = Number(item.review_count ?? 0);
+                const numericRating = item.rating_avg != null ? Number(item.rating_avg) : NaN;
+                const hasRating =
+                  Number.isFinite(numericRating) && numericRating > 0 && reviewCount >= 1;
+
                 return (
                   <div
                     key={item.id}
@@ -294,14 +299,21 @@ export const ComparisonView: React.FC = () => {
                         {item.title}
                       </h3>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                        <Star className="w-3.5 h-3.5 fill-accent text-accent" />
-                        <span className="font-bold text-foreground">
-                          {item.rating_avg ? Number(item.rating_avg).toFixed(1) : "New"}
-                        </span>
-                        <span>
-                          ({item.review_count ?? 0} {item.review_count === 1 ? "review" : "reviews"}
-                          )
-                        </span>
+                        {hasRating ? (
+                          <>
+                            <Star className="w-3.5 h-3.5 fill-accent text-accent" />
+                            <span className="font-bold text-foreground">
+                              {numericRating.toFixed(1)}
+                            </span>
+                            <span>
+                              ({reviewCount} {reviewCount === 1 ? "review" : "reviews"})
+                            </span>
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center bg-accent-subtle/40 px-2 py-0.5 rounded-md border border-accent/30 text-xs font-bold text-foreground shrink-0">
+                            New
+                          </span>
+                        )}
                       </div>
                     </div>
 

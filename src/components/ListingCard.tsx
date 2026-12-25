@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { effectiveListingPrice, formatInr, unitLabel, type TierLike } from "@/lib/pricing";
 import { toggleWishlist, getWishlist } from "@/lib/engagement.functions";
-import { toggleComparisonId } from "@/hooks/useComparison";
+import { getComparisonIds, toggleComparisonId } from "@/hooks/useComparison";
+import { useHasMounted } from "@/hooks/useHasMounted";
 import {
   foldListingAttributes,
   getCateringBadgeText,
@@ -100,6 +101,7 @@ export function ListingCard({
 }: ListingCardProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const hasMounted = useHasMounted();
   const toggleWishlistFn = useServerFn(toggleWishlist);
   const fetchWishlistFn = useServerFn(getWishlist);
 
@@ -133,31 +135,19 @@ export function ListingCard({
     },
   });
 
-  // Client-side comparison state fallback
-  const [localCompared, setLocalCompared] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      const list = JSON.parse(localStorage.getItem("celebratz_comparison") || "[]");
-      return Array.isArray(list) && list.includes(listing.id);
-    } catch {
-      return false;
-    }
-  });
+  // Client-side comparison state fallback (hydrated after mount to match SSR)
+  const [localCompared, setLocalCompared] = useState<boolean>(false);
 
   useEffect(() => {
-    const handleStorage = () => {
-      try {
-        const list = JSON.parse(localStorage.getItem("celebratz_comparison") || "[]");
-        setLocalCompared(Array.isArray(list) && list.includes(listing.id));
-      } catch {
-        // ignore
-      }
+    const syncComparison = () => {
+      setLocalCompared(getComparisonIds().includes(listing.id));
     };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    syncComparison();
+    window.addEventListener("storage", syncComparison);
+    return () => window.removeEventListener("storage", syncComparison);
   }, [listing.id]);
 
-  const isSaved =
+  const rawIsSaved =
     isSavedProp !== undefined
       ? isSavedProp
       : Boolean(
@@ -166,6 +156,8 @@ export function ListingCard({
               item.listing?.id === listing.id || item.listing_id === listing.id,
           ),
         );
+
+  const isSaved = hasMounted && rawIsSaved;
 
   const isCompared = isComparedProp !== undefined ? isComparedProp : localCompared;
 
@@ -190,8 +182,10 @@ export function ListingCard({
   );
 
   const isFeatured = isFeaturedProp ?? listing.is_featured ?? false;
-  const ratingValue = listing.rating_avg ? Number(listing.rating_avg).toFixed(1) : "4.8";
-  const reviewCount = listing.review_count ?? 0;
+  const reviewCount = Number(listing.review_count ?? 0);
+  const numericRating = listing.rating_avg != null ? Number(listing.rating_avg) : NaN;
+  const hasRating = Number.isFinite(numericRating) && numericRating > 0 && reviewCount >= 1;
+  const ratingValue = hasRating ? numericRating.toFixed(1) : null;
 
   const capacityMin = listing.capacity_min ?? undefined;
   const capacityMax = listing.capacity_max ?? undefined;
@@ -325,11 +319,17 @@ export function ListingCard({
             <h3 className="font-serif font-bold text-base sm:text-lg text-foreground group-hover:text-primary transition-colors leading-snug">
               {listing.title}
             </h3>
-            {/* Star Rating */}
-            <div className="flex items-center gap-1 bg-accent-subtle/40 px-2 py-0.5 rounded-md border border-accent/30 shrink-0">
-              <Star className="w-3.5 h-3.5 fill-accent text-accent" />
-              <span className="text-xs font-bold text-foreground">{ratingValue}</span>
-            </div>
+            {/* Star Rating or New Pill */}
+            {hasRating && ratingValue ? (
+              <div className="flex items-center gap-1 bg-accent-subtle/40 px-2 py-0.5 rounded-md border border-accent/30 shrink-0">
+                <Star className="w-3.5 h-3.5 fill-accent text-accent" />
+                <span className="text-xs font-bold text-foreground">{ratingValue}</span>
+              </div>
+            ) : (
+              <span className="inline-flex items-center bg-accent-subtle/40 px-2 py-0.5 rounded-md border border-accent/30 text-xs font-bold text-foreground shrink-0">
+                New
+              </span>
+            )}
           </div>
 
           {listing.description && (
