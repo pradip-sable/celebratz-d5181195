@@ -78,12 +78,14 @@ export function TierEditor({
   onChange,
   errors,
   onErrorsChange,
+  disabled = false,
 }: {
   tiers: TierDraft[];
   priceUnit: string;
   onChange: (tiers: TierDraft[]) => void;
   errors?: TierValidationErrors;
   onErrorsChange?: (errors: TierValidationErrors) => void;
+  disabled?: boolean;
 }) {
   const update = (index: number, patch: Partial<TierDraft>) => {
     onChange(tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)));
@@ -139,6 +141,7 @@ export function TierEditor({
           variant="outline"
           size="sm"
           className="rounded-xl"
+          disabled={disabled}
           onClick={() => onChange([...tiers, emptyTier()])}
         >
           <Plus className="mr-1.5 h-4 w-4" /> Add tier
@@ -157,6 +160,7 @@ export function TierEditor({
                   variant="ghost"
                   size="sm"
                   className="rounded-xl text-destructive"
+                  disabled={disabled}
                   onClick={() => handleRemoveTier(index)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -170,6 +174,7 @@ export function TierEditor({
                     id={`tier-${index}-name`}
                     value={tier.name}
                     placeholder="Basic / Premium / Deluxe"
+                    disabled={disabled}
                     aria-invalid={Boolean(tierError?.name)}
                     className={tierError?.name ? "border-destructive focus-visible:ring-destructive" : undefined}
                     onChange={(e) => update(index, { name: e.target.value })}
@@ -184,6 +189,7 @@ export function TierEditor({
                     id={`tier-${index}-price`}
                     inputMode="numeric"
                     value={tier.price}
+                    disabled={disabled}
                     aria-invalid={Boolean(tierError?.price)}
                     className={tierError?.price ? "border-destructive focus-visible:ring-destructive" : undefined}
                     onChange={(e) => update(index, { price: e.target.value })}
@@ -195,21 +201,24 @@ export function TierEditor({
               </div>
 
               <div className="mt-3">
-                <Label>Short description (optional)</Label>
+                <Label htmlFor={`tier-${index}-description`}>Short description (optional)</Label>
                 <Textarea
+                  id={`tier-${index}-description`}
                   rows={2}
+                  disabled={disabled}
                   value={tier.description}
                   onChange={(e) => update(index, { description: e.target.value })}
                 />
               </div>
 
-              <div className="mt-3">
-                <Label>What's included</Label>
+              <div className="mt-3" role="group" aria-labelledby={`tier-${index}-features-label`}>
+                <Label id={`tier-${index}-features-label`}>What's included</Label>
                 <div className="mt-2 space-y-2">
                   {tier.features.map((feature, featureIndex) => (
                     <div key={featureIndex} className="flex items-center gap-2">
                       <Input
                         value={feature}
+                        disabled={disabled}
                         placeholder="e.g. 8 hours coverage"
                         onChange={(e) =>
                           update(index, {
@@ -222,6 +231,7 @@ export function TierEditor({
                         variant="ghost"
                         size="sm"
                         className="rounded-xl"
+                        disabled={disabled}
                         onClick={() =>
                           update(index, { features: tier.features.filter((_, i) => i !== featureIndex) })
                         }
@@ -236,6 +246,7 @@ export function TierEditor({
                   variant="outline"
                   size="sm"
                   className="mt-2 rounded-xl"
+                  disabled={disabled}
                   onClick={() => update(index, { features: [...tier.features, ""] })}
                 >
                   <Plus className="mr-1.5 h-4 w-4" /> Add feature

@@ -18,6 +18,10 @@ import {
 } from "@/lib/pricing";
 import { Button } from "@/components/ui/button";
 import { VendorShell } from "@/components/VendorShell";
+import {
+  VENDOR_PENDING_APPROVAL_LABEL,
+  VendorStatusBadge,
+} from "@/components/VendorStatusBadge";
 import { usePlatformSettings } from "@/hooks/usePlatformSettings";
 import {
   Layers,
@@ -184,7 +188,7 @@ function VendorPackagesIndex() {
             <div className="mt-8 grid gap-4 grid-cols-2 sm:grid-cols-4">
               <StatCard label="Total Packages" value={packages.length} />
               <StatCard label="Live Packages" value={liveCount} highlight="success" />
-              <StatCard label="Pending Review" value={pendingCount} highlight="warning" />
+              <StatCard label={VENDOR_PENDING_APPROVAL_LABEL} value={pendingCount} highlight="warning" />
               <StatCard label="Paused" value={pausedCount} />
             </div>
 
@@ -254,7 +258,10 @@ function VendorPackagesIndex() {
                                 <h3 className="font-serif text-base sm:text-lg font-bold leading-tight">
                                   {pkg.name}
                                 </h3>
-                                <StatusBadge status={pkg.status} />
+                                <VendorStatusBadge
+                                  status={pkg.status}
+                                  lastEditedAt={pkg.last_edited_at}
+                                />
                               </div>
 
                               {pkg.description && (
@@ -444,7 +451,10 @@ function VendorPackagesIndex() {
                                 {listing.categories.name}
                               </span>
                             )}
-                            <StatusBadge status={listing.status} pendingLabel="Pending approval" />
+                            <VendorStatusBadge
+                              status={listing.status}
+                              lastEditedAt={listing.last_edited_at}
+                            />
                             {isEditRestrictionEnabled &&
                               (editLock.locked ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-subtle text-accent-dark border border-accent/40">
@@ -627,51 +637,4 @@ function StatCard({
       </p>
     </div>
   );
-}
-
-function StatusBadge({
-  status,
-  pendingLabel = "Pending Review",
-}: {
-  status: string;
-  pendingLabel?: string;
-}) {
-  switch (status) {
-    case "live":
-      return (
-        <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/20">
-          Live
-        </span>
-      );
-    case "pending":
-      return (
-        <span className="rounded-full bg-warning/10 px-2.5 py-0.5 text-[11px] font-bold text-warning border border-warning/20">
-          {pendingLabel}
-        </span>
-      );
-    case "paused":
-      return (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
-          Paused
-        </span>
-      );
-    case "draft":
-      return (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground border border-border">
-          Draft
-        </span>
-      );
-    case "rejected":
-      return (
-        <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-bold text-destructive border border-destructive/20">
-          Rejected
-        </span>
-      );
-    default:
-      return (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground capitalize">
-          {status}
-        </span>
-      );
-  }
 }

@@ -28,8 +28,45 @@ export function formatEditLockError(error: unknown, fallback = "Could not save c
     : "Editing is locked for 24 hours after the last edit.";
 }
 
+export type ListingSubmissionOutcome =
+  | "new_listing"
+  | "live_material"
+  | "live_non_material"
+  | "pending"
+  | "rejected"
+  | "paused";
+
+function getModerationPolicyLabel(
+  outcome: ListingSubmissionOutcome,
+): string {
+  switch (outcome) {
+    case "live_material":
+      return "Sent for re-approval, hidden from customers until approved";
+    case "live_non_material":
+      return "Goes live immediately";
+    case "pending":
+      return "Stays in the approval queue";
+    case "rejected":
+      return "Resubmitted for admin approval";
+    case "paused":
+      return "Saved, listing stays paused";
+    case "new_listing":
+    default:
+      return "Queued for Admin Approval";
+  }
+}
+
+function resolveDetailsOutcome(details: SubmissionDetails): ListingSubmissionOutcome | null {
+  if (details.outcome) return details.outcome;
+  if (details.type === "new_listing") return "new_listing";
+  if (details.type === "resubmit_listing") return "rejected";
+  if (details.type === "edit_listing") return "live_material";
+  return null;
+}
+
 export function buildListingSubmissionDetails(params: {
   type: "new_listing" | "edit_listing" | "resubmit_listing";
+  outcome?: ListingSubmissionOutcome | undefined;
   title: string;
   categoryName?: string | undefined;
   areaName?: string | undefined;
@@ -42,8 +79,17 @@ export function buildListingSubmissionDetails(params: {
 }): SubmissionDetails {
   const hasTiers = params.tiersCount >= 1;
   const editRestrictionEnabled = params.editRestrictionEnabled ?? true;
+  const effectiveOutcome: ListingSubmissionOutcome =
+    params.outcome ??
+    (params.type === "resubmit_listing"
+      ? "rejected"
+      : params.type === "edit_listing"
+        ? "live_material"
+        : "new_listing");
+
   return {
     type: params.type,
+    outcome: effectiveOutcome,
     title: params.title.trim() || (params.type === "new_listing" ? "New Listing" : "Listing"),
     category: params.categoryName || undefined,
     locality: params.areaName ? `${params.areaName}, Pune` : "Pune",
@@ -61,12 +107,7 @@ export function buildListingSubmissionDetails(params: {
       },
       {
         label: "Moderation Policy",
-        value:
-          params.type === "resubmit_listing"
-            ? "Resubmitted for Admin Approval"
-            : params.type === "edit_listing"
-              ? "Admin Verification / Instant Live (non-material)"
-              : "Queued for Admin Approval",
+        value: getModerationPolicyLabel(effectiveOutcome),
       },
       ...(editRestrictionEnabled ? [{ label: "Edit Lock", value: "24-Hour Cooldown Activated" }] : []),
     ],
@@ -75,6 +116,7 @@ export function buildListingSubmissionDetails(params: {
 
 export interface SubmissionDetails {
   type: "new_listing" | "edit_listing" | "resubmit_listing" | "add_tier" | "delete_tier" | "combo_package";
+  outcome?: ListingSubmissionOutcome | undefined;
   title: string;
   category?: string | undefined;
   locality?: string | undefined;
@@ -161,6 +203,112 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
     ? unitLabel(details.pricingUnit) || details.pricingUnit.replace("per_", "")
     : "";
 
+  const outcome = resolveDetailsOutcome(details);
+  const requiresReview = outcome !== "live_non_material" && outcome !== "paused";
+
+  const headingSubtitle = (() => {
+    if (outcome === "live_non_material") {
+      return editRestrictionEnabled
+        ? "Please review your changes and the 24-hour edit policy below. Updates go live immediately."
+        : "Please review your changes below. Updates go live immediately.";
+    }
+    if (outcome === "paused") {
+      return editRestrictionEnabled
+        ? "Please review your changes and the 24-hour edit policy below. This listing stays paused."
+        : "Please review your changes below. This listing stays paused.";
+    }
+    if (outcome === "pending") {
+      return editRestrictionEnabled
+        ? "Please review your changes and the 24-hour edit policy below. Updates stay in the approval queue."
+        : "Please review your changes below. Updates stay in the approval queue.";
+    }
+    if (outcome === "live_material") {
+      return editRestrictionEnabled
+        ? "Please review your changes and the 24-hour edit policy below. This listing will be sent for re-approval."
+        : "Please review your changes below. This listing will be sent for re-approval.";
+    }
+    return editRestrictionEnabled
+      ? "Please review the submission requirements and 24-hour edit policy below."
+      : "Please review the submission requirements below before confirming.";
+  })();
+
+  const calloutCopy = (() => {
+    if (outcome === "live_non_material") {
+      return {
+        title: "Goes Live Immediately",
+        body: "These updates do not change your title, price, price unit, or tiers, so they will appear live to customers right away.",
+        containerClass: "bg-success-subtle border-success/30",
+        iconWrapClass: "bg-success/15 text-success",
+        titleClass: "text-success",
+        kind: "live" as const,
+      };
+    }
+    if (outcome === "paused") {
+      return {
+        title: "Saved While Paused",
+        body: "Your updates will be saved and this listing will remain paused and hidden from customers until you resume it.",
+        containerClass: "bg-muted/60 border-border",
+        iconWrapClass: "bg-muted text-muted-foreground",
+        titleClass: "text-foreground",
+        kind: "paused" as const,
+      };
+    }
+    if (outcome === "pending") {
+      return {
+        title: "Stays in the Approval Queue",
+        body: "Your listing is still awaiting first approval. These changes will stay in the same Celebratz moderation queue.",
+        containerClass: "bg-accent-subtle border-accent/40",
+        iconWrapClass: "bg-accent/20 text-accent-dark",
+        titleClass: "text-accent-dark",
+        kind: "review" as const,
+      };
+    }
+    if (outcome === "live_material") {
+      return {
+        title: "Sent for Re-approval",
+        body: "Because your title, price, price unit, or tiers changed, this listing will be hidden from customers until approved by the Celebratz moderation team.",
+        containerClass: "bg-accent-subtle border-accent/40",
+        iconWrapClass: "bg-accent/20 text-accent-dark",
+        titleClass: "text-accent-dark",
+        kind: "review" as const,
+      };
+    }
+    if (outcome === "rejected") {
+      return {
+        title: "Resubmitted for Admin Approval",
+        body: "Your updated listing will be resubmitted to the Celebratz moderation team and remain hidden from customers until approved.",
+        containerClass: "bg-accent-subtle border-accent/40",
+        iconWrapClass: "bg-accent/20 text-accent-dark",
+        titleClass: "text-accent-dark",
+        kind: "review" as const,
+      };
+    }
+    return {
+      title: "Placed in Admin Approval Queue",
+      body: "Your listing and pricing packages will be reviewed by the Celebratz moderation team before appearing live to customers.",
+      containerClass: "bg-accent-subtle border-accent/40",
+      iconWrapClass: "bg-accent/20 text-accent-dark",
+      titleClass: "text-accent-dark",
+      kind: "review" as const,
+    };
+  })();
+
+  const confirmButtonLabel = (() => {
+    switch (outcome) {
+      case "live_non_material":
+      case "paused":
+        return "Confirm & Save Changes";
+      case "pending":
+        return "Confirm & Save to Queue";
+      case "live_material":
+        return "Confirm & Send for Re-approval";
+      case "rejected":
+        return "Confirm & Resubmit for Review";
+      default:
+        return "Confirm & Submit for Approval";
+    }
+  })();
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-dark/60 backdrop-blur-xs animate-in fade-in duration-200"
@@ -180,19 +328,19 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             <X className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-accent text-accent-foreground">
-              Admin Verification Required
-            </span>
-          </div>
+          {requiresReview && (
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-accent text-accent-foreground">
+                Admin Verification Required
+              </span>
+            </div>
+          )}
 
           <h3 className="font-serif font-bold text-xl sm:text-2xl text-primary-foreground pr-8">
             {getTypeHeading()}
           </h3>
           <p className="text-xs text-primary-foreground/80 font-light mt-1">
-            {editRestrictionEnabled
-              ? "Please review the submission requirements and 24-hour edit policy below."
-              : "Please review the submission requirements below before confirming."}
+            {headingSubtitle}
           </p>
         </div>
 
@@ -259,20 +407,23 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             )}
           </div>
 
-          {/* Policy Callout 1: Approval Queue */}
-          <div className="p-3.5 rounded-2xl bg-accent-subtle border border-accent/40 flex gap-3 text-left">
-            <div className="w-8 h-8 rounded-xl bg-accent/20 text-accent-dark flex items-center justify-center shrink-0 mt-0.5">
-              <ShieldCheck className="w-4 h-4 text-accent-dark" />
+          {/* Policy Callout 1: Real Outcome */}
+          <div className={`p-3.5 rounded-2xl border flex gap-3 text-left ${calloutCopy.containerClass}`}>
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${calloutCopy.iconWrapClass}`}>
+              {calloutCopy.kind === "live" ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : calloutCopy.kind === "paused" ? (
+                <Clock className="w-4 h-4" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )}
             </div>
-            <div className="space-y-0.5 text-xs text-accent-dark">
-              <p className="font-bold text-accent-dark">
-                {editRestrictionEnabled
-                  ? "1. Placed in Admin Approval Queue"
-                  : "Placed in Admin Approval Queue"}
+            <div className="space-y-0.5 text-xs">
+              <p className={`font-bold ${calloutCopy.titleClass}`}>
+                {editRestrictionEnabled ? `1. ${calloutCopy.title}` : calloutCopy.title}
               </p>
               <p className="text-foreground leading-relaxed font-normal">
-                Your listing and pricing packages will be reviewed by the Celebratz moderation team
-                before appearing live to customers.
+                {calloutCopy.body}
               </p>
             </div>
           </div>
@@ -319,11 +470,7 @@ export const SubmissionConfirmationModal: React.FC<SubmissionConfirmationModalPr
             ) : (
               <>
                 <CheckCircle2 className="w-4 h-4 text-accent" />
-                <span>
-                  {details.type === "resubmit_listing"
-                    ? "Confirm & Resubmit for Review"
-                    : "Confirm & Submit for Approval"}
-                </span>
+                <span>{confirmButtonLabel}</span>
               </>
             )}
           </button>

@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "@tanstack/react-router";
 import { Scale, X, ArrowRight, Star } from "lucide-react";
 import { useComparison, resolveListingMediaUrl, type ComparedListing } from "@/hooks/useComparison";
+import { useHasMounted } from "@/hooks/useHasMounted";
 import { formatInr, unitLabel } from "@/lib/pricing";
 import { foldListingAttributes } from "@/lib/listing-attributes";
 
@@ -151,7 +152,42 @@ function formatAttributeValue(val: unknown, unit?: string): string {
 }
 
 export const ComparisonView: React.FC = () => {
+  const hasMounted = useHasMounted();
   const { comparisonIds, listings, isLoading, removeComparison, clearComparison } = useComparison();
+
+  if (!hasMounted) {
+    return (
+      <div className="max-w-6xl mx-auto space-y-6 pb-20">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-serif font-extrabold text-2xl sm:text-3xl text-foreground">
+              Side-by-Side Comparison
+            </h1>
+            <div className="h-4 w-48 bg-muted rounded-md mt-1 animate-pulse" />
+          </div>
+        </div>
+        <div className="overflow-x-auto pb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-[700px]">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-sm animate-pulse"
+              >
+                <div className="h-48 rounded-xl bg-muted" />
+                <div className="h-5 bg-muted rounded-md w-3/4" />
+                <div className="h-4 bg-muted rounded-md w-1/2" />
+                <div className="space-y-3 pt-3 border-t border-border-subtle">
+                  <div className="h-4 bg-muted rounded-md w-2/3" />
+                  <div className="h-4 bg-muted rounded-md w-1/2" />
+                  <div className="h-4 bg-muted rounded-md w-3/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (comparisonIds.length === 0) {
     return (

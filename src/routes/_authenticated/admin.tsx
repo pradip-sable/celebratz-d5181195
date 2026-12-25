@@ -16,6 +16,16 @@ import { setEditRestriction } from "@/lib/settings.functions";
 import { PLATFORM_SETTINGS_QUERY_KEY, usePlatformSettings } from "@/hooks/usePlatformSettings";
 import { Button } from "@/components/ui/button";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   AlertCircle,
   AlertTriangle,
   Building2,
@@ -185,19 +195,19 @@ function formatEditDateTimeIn(isoString: string | null | undefined): string | nu
 
 const EDIT_RESTRICTION_SCOPE_TILES = [
   {
-    title: "Listing Details & Pricing",
+    title: "Listing Edits",
     description:
-      "Controls whether vendors can repeatedly edit listing titles, pricing, photos, and attributes within 24 hours.",
+      "Title, price, and tier changes on a live listing need re-approval. Other edits go live right away. The 24-hour lock limits how often any edit can be saved.",
   },
   {
     title: "Service Package Tiers",
     description:
-      "Controls cooldown enforcement when adding or removing intra-listing pricing tiers from an active listing.",
+      "Changing tiers on a live listing sends it for re-approval, and saving counts toward the 24-hour edit lock when enabled.",
   },
   {
     title: "Combined Bundles",
     description:
-      "Controls whether multi-service combo bundles are locked for 24 hours after saving updates.",
+      "Edits to a live bundle return it for re-approval, and saving counts toward the 24-hour edit lock when enabled.",
   },
 ] as const;
 
@@ -237,6 +247,7 @@ function AdminPanel() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [reviewListingId, setReviewListingId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [pendingEditRestriction, setPendingEditRestriction] = useState<boolean | null>(null);
 
   useModalScrollLock(Boolean(rejectModalData), () => setRejectModalData(null));
   useModalScrollLock(Boolean(reviewListingId), () => {
@@ -284,7 +295,15 @@ function AdminPanel() {
     mutationFn: (vars: { listingId: string; status: "live" | "rejected" | "paused"; reason?: string }) =>
       listingStatus({ data: vars }),
     onSuccess: (_data, vars) => {
-      toast.success("Listing updated");
+      const msg =
+        vars.status === "live"
+          ? "Listing published"
+          : vars.status === "rejected"
+            ? "Listing rejected"
+            : vars.status === "paused"
+              ? "Listing paused"
+              : "Listing updated";
+      toast.success(msg);
       invalidate();
       queryClient.invalidateQueries({ queryKey: ["admin-listing-review", vars.listingId] });
       queryClient.invalidateQueries({ queryKey: ["admin-listing-review"] });
@@ -305,8 +324,16 @@ function AdminPanel() {
   const packageMutation = useMutation({
     mutationFn: (vars: { packageId: string; status: "live" | "rejected" | "paused"; reason?: string }) =>
       packageStatus({ data: vars }),
-    onSuccess: () => {
-      toast.success("Package updated");
+    onSuccess: (_data, vars) => {
+      const msg =
+        vars.status === "live"
+          ? "Package published"
+          : vars.status === "rejected"
+            ? "Package rejected"
+            : vars.status === "paused"
+              ? "Package paused"
+              : "Package updated";
+      toast.success(msg);
       invalidate();
       setRejectModalData(null);
       setRejectionReason("");
@@ -324,6 +351,7 @@ function AdminPanel() {
   const editRestrictionMutation = useMutation({
     mutationFn: (enabled: boolean) => updateEditRestriction({ data: { enabled } }),
     onSuccess: (result) => {
+      setPendingEditRestriction(null);
       queryClient.setQueryData(PLATFORM_SETTINGS_QUERY_KEY, result);
       queryClient.invalidateQueries({ queryKey: PLATFORM_SETTINGS_QUERY_KEY });
       toast.success(
@@ -333,6 +361,7 @@ function AdminPanel() {
       );
     },
     onError: (e: unknown) => {
+      setPendingEditRestriction(null);
       const message =
         e instanceof Error && e.message
           ? e.message
@@ -344,7 +373,7 @@ function AdminPanel() {
 
   const handleToggleEditRestriction = () => {
     if (!isSettingsLoaded || isSettingsError || editRestrictionMutation.isPending) return;
-    editRestrictionMutation.mutate(!editRestrictionEnabled);
+    setPendingEditRestriction(!editRestrictionEnabled);
   };
 
   const handleConfirmRejection = () => {
@@ -862,32 +891,34 @@ function AdminPanel() {
                     <Eye className="mr-1.5 h-3.5 w-3.5" />
                     Review details
                   </Button>
-                  <button
-                    type="button"
-                    disabled={featuredMutation.isPending}
-                    onClick={() =>
-                      featuredMutation.mutate({ listingId: l.id, isFeatured: !l.is_featured })
-                    }
-                    className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer border flex items-center gap-1 ${
-                      l.is_featured
-                        ? "bg-accent text-accent-foreground border-accent shadow-xs"
-                        : "bg-muted/60 text-muted-foreground border-border hover:bg-muted"
-                    }`}
-                    title={l.is_featured ? "Featured on home" : "Set as featured on home"}
-                  >
-                    <Star className={`h-3 w-3 ${l.is_featured ? "fill-current" : ""}`} />
-                    {l.is_featured ? "Featured" : "Set Featured"}
-                  </button>
                   {l.status === "live" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-xl"
-                      disabled={listingMutation.isPending}
-                      onClick={() => listingMutation.mutate({ listingId: l.id, status: "paused" })}
-                    >
-                      Pause
-                    </Button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={featuredMutation.isPending}
+                        onClick={() =>
+                          featuredMutation.mutate({ listingId: l.id, isFeatured: !l.is_featured })
+                        }
+                        className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer border flex items-center gap-1 ${
+                          l.is_featured
+                            ? "bg-accent text-accent-foreground border-accent shadow-xs"
+                            : "bg-muted/60 text-muted-foreground border-border hover:bg-muted"
+                        }`}
+                        title={l.is_featured ? "Featured on home" : "Set as featured on home"}
+                      >
+                        <Star className={`h-3 w-3 ${l.is_featured ? "fill-current" : ""}`} />
+                        {l.is_featured ? "Featured" : "Set Featured"}
+                      </button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-xl"
+                        disabled={listingMutation.isPending}
+                        onClick={() => listingMutation.mutate({ listingId: l.id, status: "paused" })}
+                      >
+                        Pause
+                      </Button>
+                    </>
                   )}
                 </div>
               </Card>
@@ -1178,7 +1209,7 @@ function AdminPanel() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
-                    When enabled, vendors can only modify a listing, its package tiers, or a combined bundle once every 24 hours. Disable this rule to let vendors make consecutive edits freely without waiting for a cooldown window.
+                    When enabled, vendors can save any edit to a listing, its tiers, or a combo bundle only once every 24 hours. Disable this to remove the cooldown between saves.
                   </p>
                 </div>
               </div>
@@ -1241,7 +1272,7 @@ function AdminPanel() {
             <div className="p-4 rounded-2xl bg-primary-subtle/60 border border-primary/20 flex items-start gap-2.5 text-xs">
               <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <p className="text-foreground leading-relaxed">
-                <strong>Note:</strong> Admin moderation for material changes (price, tiers, title, category, and combo bundles) remains active regardless of this toggle. Rejected items are always exempt so vendors can fix and resubmit immediately.
+                <strong>Note:</strong> Re-approval rules always stay on regardless of this toggle: price, title, and tier changes on a live listing return it to review, while other edits go live immediately. Rejected items are always exempt so vendors can fix and resubmit right away.
               </p>
             </div>
           </div>
@@ -1352,6 +1383,49 @@ function AdminPanel() {
           </div>
         </div>
       )}
+
+      <AlertDialog
+        open={pendingEditRestriction !== null}
+        onOpenChange={(open) => {
+          if (!open && !editRestrictionMutation.isPending) {
+            setPendingEditRestriction(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingEditRestriction
+                ? "Enable 24-hour edit restriction for all vendors?"
+                : "Disable 24-hour edit restriction for all vendors?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingEditRestriction
+                ? "All vendors will only be able to save any edit to a listing, its tiers, or a combo bundle once every 24 hours. Rejected items stay exempt so vendors can fix and resubmit right away."
+                : "All vendors will be able to save consecutive edits without waiting 24 hours. Price, title, and tier changes on live listings will still require admin re-approval."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={editRestrictionMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={editRestrictionMutation.isPending || pendingEditRestriction === null}
+              onClick={(e) => {
+                e.preventDefault();
+                if (pendingEditRestriction === null) return;
+                editRestrictionMutation.mutate(pendingEditRestriction);
+              }}
+            >
+              {editRestrictionMutation.isPending
+                ? "Updating..."
+                : pendingEditRestriction
+                  ? "Enable 24h Lock"
+                  : "Disable 24h Lock"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

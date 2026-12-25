@@ -25,6 +25,7 @@ import {
   SubmissionConfirmationModal,
   buildListingSubmissionDetails,
   formatEditLockError,
+  type ListingSubmissionOutcome,
 } from "@/components/SubmissionConfirmationModal";
 import { VendorShell } from "@/components/VendorShell";
 import { PLATFORM_SETTINGS_QUERY_KEY, usePlatformSettings } from "@/hooks/usePlatformSettings";
@@ -49,6 +50,100 @@ const PRICE_UNITS = [
   { value: "per_event", label: "per event" },
   { value: "per_hour", label: "per hour" },
 ];
+
+type ComparableTier = {
+  name: string;
+  description: string | null;
+  price: number;
+  features: string[];
+};
+
+function normalizeExistingTiers(
+  rawTiers:
+    | ReadonlyArray<{
+        name?: string | null;
+        description?: string | null;
+        price?: number | string | null;
+        features?: string[] | null;
+        sort_order?: number | null;
+        is_active?: boolean | null;
+      }>
+    | null
+    | undefined,
+): ComparableTier[] {
+  return (rawTiers ?? [])
+    .filter((t) => t.is_active !== false)
+    .slice()
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((t) => ({
+      name: t.name ?? "",
+      description: t.description || null,
+      price: Number(t.price),
+      features: Array.isArray(t.features) ? t.features : [],
+    }));
+}
+
+function normalizeNextTiers(tiers: TierDraft[]): ComparableTier[] {
+  return tiersToPayload(tiers).map((t) => ({
+    name: t.name,
+    description: t.description || null,
+    price: Number(t.price),
+    features: t.features,
+  }));
+}
+
+/**
+ * Mirrors the server-side material-change check in src/lib/vendor.functions.ts (updateListing).
+ * Compares the exact title and effective price_from that will be submitted, price_unit, and
+ * active tiers by name, description (empty = null), numeric price, and features in order,
+ * ignoring tier ids and sort_order fields.
+ */
+function hasMaterialListingChange(params: {
+  listing: {
+    title?: string | null;
+    price_from?: number | string | null;
+    price_unit?: string | null;
+    listing_tiers?:
+      | ReadonlyArray<{
+          name?: string | null;
+          description?: string | null;
+          price?: number | string | null;
+          features?: string[] | null;
+          sort_order?: number | null;
+          is_active?: boolean | null;
+        }>
+      | null;
+  };
+  sentTitle: string;
+  sentPriceFrom: string | number;
+  sentPriceUnit: string;
+  tiers: TierDraft[];
+}): boolean {
+  const { listing, sentTitle, sentPriceFrom, sentPriceUnit, tiers } = params;
+  const previousTiers = normalizeExistingTiers(listing.listing_tiers);
+  const nextTiers = normalizeNextTiers(tiers);
+
+  return (
+    listing.title !== sentTitle ||
+    Number(listing.price_from ?? 0) !== Number(sentPriceFrom) ||
+    listing.price_unit !== sentPriceUnit ||
+    JSON.stringify(previousTiers) !== JSON.stringify(nextTiers)
+  );
+}
+
+function getEditIntroCopy(status?: string | null): string {
+  switch (status) {
+    case "rejected":
+      return "Saving resubmits this listing for admin review. It stays hidden from customers until approved.";
+    case "pending":
+      return "This listing is still awaiting first approval. Changes you save stay in the same approval queue.";
+    case "paused":
+      return "Saving updates keeps this listing paused and hidden from customers until you resume it.";
+    case "live":
+    default:
+      return "Updates to description, photos, location, and attributes go live immediately. Changes to title, price, pricing unit, or tiers require admin re-approval.";
+  }
+}
 
 function EditListing() {
   const { listingId } = Route.useParams();
@@ -142,6 +237,26 @@ function EditListing() {
 
   const isRejectedListing = listing?.status === "rejected";
 
+  const sentPriceFrom = hasTiers ? (lowestTierPrice ?? Number(form.price_from) ?? 0) : form.price_from;
+
+  const submissionOutcome: ListingSubmissionOutcome = useMemo(() => {
+    if (!listing) return "live_material";
+    if (listing.status === "rejected") return "rejected";
+    if (listing.status === "pending") return "pending";
+    if (listing.status === "paused") return "paused";
+    if (listing.status === "live") {
+      const material = hasMaterialListingChange({
+        listing,
+        sentTitle: form.title,
+        sentPriceFrom,
+        sentPriceUnit: form.price_unit,
+        tiers,
+      });
+      return material ? "live_material" : "live_non_material";
+    }
+    return "live_material";
+  }, [listing, form.title, sentPriceFrom, form.price_unit, tiers]);
+
   const editLock = useMemo(
     () => getEditLockStatus(listing?.last_edited_at, listing?.status, isEditRestrictionEnabled),
     [listing?.last_edited_at, listing?.status, isEditRestrictionEnabled],
@@ -151,10 +266,11 @@ function EditListing() {
     () =>
       buildListingSubmissionDetails({
         type: isRejectedListing ? "resubmit_listing" : "edit_listing",
+        outcome: submissionOutcome,
         title: form.title,
         categoryName: (options?.categories ?? []).find((c: any) => c.id === listing?.category_id)?.name,
         areaName: (options?.areas ?? []).find((a: any) => a.id === form.area_id)?.name,
-        price: hasTiers ? (lowestTierPrice ?? (Number(form.price_from) || 0)) : Number(form.price_from) || 0,
+        price: Number(sentPriceFrom) || 0,
         pricingUnit: form.price_unit,
         tiersCount: tiers.length,
         photosCount: photos.length,
@@ -165,17 +281,16 @@ function EditListing() {
       }),
     [
       isRejectedListing,
+      submissionOutcome,
       options?.categories,
       options?.areas,
       options?.eventTypes,
       listing?.category_id,
       form.area_id,
       form.title,
-      form.price_from,
+      sentPriceFrom,
       form.price_unit,
       eventTypeIds,
-      hasTiers,
-      lowestTierPrice,
       tiers.length,
       photos.length,
       isEditRestrictionEnabled,
@@ -269,7 +384,7 @@ function EditListing() {
         <div>
           <h2 className="font-serif text-2xl font-semibold">Edit listing</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Updates to description, photos, location, and attributes go live immediately. Changes to title, price, pricing unit, or tiers require admin re-approval.
+            {getEditIntroCopy(listing?.status)}
           </p>
         </div>
 
@@ -344,7 +459,13 @@ function EditListing() {
         >
           <div>
             <Label htmlFor="title">Listing title</Label>
-            <Input id="title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <Input
+              id="title"
+              required
+              disabled={editLock.locked}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
           </div>
 
           <div>
@@ -352,7 +473,8 @@ function EditListing() {
             <select
               id="area"
               required
-              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              disabled={editLock.locked}
+              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               value={form.area_id}
               onChange={(e) => setForm({ ...form, area_id: e.target.value })}
             >
@@ -371,6 +493,7 @@ function EditListing() {
               <Label htmlFor="address">Address (optional)</Label>
               <Input
                 id="address"
+                disabled={editLock.locked}
                 placeholder="e.g. Survey No. 42/1, Pancard Club Road, Baner"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -382,6 +505,7 @@ function EditListing() {
               <Input
                 id="google_maps_url"
                 type="url"
+                disabled={editLock.locked}
                 placeholder="e.g. https://maps.app.goo.gl/... or https://goo.gl/maps/..."
                 value={form.google_maps_url}
                 onChange={(e) => setForm({ ...form, google_maps_url: e.target.value })}
@@ -398,7 +522,7 @@ function EditListing() {
             <Input
               id="price"
               required={!hasTiers}
-              disabled={hasTiers}
+              disabled={hasTiers || editLock.locked}
               inputMode="numeric"
               value={hasTiers ? (lowestTierPrice != null ? String(lowestTierPrice) : "") : form.price_from}
               onChange={(e) => setForm({ ...form, price_from: e.target.value })}
@@ -415,7 +539,8 @@ function EditListing() {
             </Label>
             <select
               id="unit"
-              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              disabled={editLock.locked}
+              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               value={form.price_unit}
               onChange={(e) => setForm({ ...form, price_unit: e.target.value })}
             >
@@ -434,6 +559,7 @@ function EditListing() {
           onChange={setTiers}
           errors={tierErrors}
           onErrorsChange={setTierErrors}
+          disabled={editLock.locked}
         />
 
         <ListingPhotoUploader
@@ -450,10 +576,17 @@ function EditListing() {
         />
 
         <div>
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">
+            Description{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only">(required)</span>
+          </Label>
           <Textarea
             id="description"
             required
+            disabled={editLock.locked}
             rows={5}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -461,11 +594,28 @@ function EditListing() {
         </div>
 
         <div>
-          <Label>Event types</Label>
-          <div className="mt-2 flex flex-wrap gap-3">
+          <Label id="event-types-label">
+            Event types{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only">(required)</span>
+          </Label>
+          <div
+            role="group"
+            aria-labelledby="event-types-label"
+            aria-required="true"
+            className="mt-2 flex flex-wrap gap-3"
+          >
             {(options?.eventTypes ?? []).map((et: any) => (
-              <label key={et.id} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-2 text-sm">
+              <label
+                key={et.id}
+                className={`flex items-center gap-2 rounded-xl border border-border/60 px-3 py-2 text-sm ${
+                  editLock.locked ? "cursor-not-allowed opacity-50" : ""
+                }`}
+              >
                 <Checkbox
+                  disabled={editLock.locked}
                   checked={eventTypeIds.includes(et.id)}
                   onCheckedChange={(checked) =>
                     setEventTypeIds((prev) => (checked ? [...prev, et.id] : prev.filter((id) => id !== et.id)))
@@ -486,6 +636,7 @@ function EditListing() {
                   key={field.id}
                   field={field}
                   value={attributes[field.key]}
+                  disabled={editLock.locked}
                   onChange={(value) => setAttributes((prev) => ({ ...prev, [field.key]: value }))}
                 />
               ))}
@@ -525,18 +676,29 @@ function CategoryField({
   field,
   value,
   onChange,
+  disabled = false,
 }: {
   field: any;
   value: unknown;
   onChange: (value: unknown) => void;
+  disabled?: boolean;
 }) {
   const options: string[] = Array.isArray(field.options) ? field.options : [];
   const label = field.unit ? `${field.label} (${field.unit})` : field.label;
+  const fieldId = `attr-${String(field.key)}`;
 
   if (field.field_type === "bool") {
     return (
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={Boolean(value)} onCheckedChange={(checked) => onChange(Boolean(checked))} />
+      <label
+        htmlFor={fieldId}
+        className={`flex items-center gap-2 text-sm ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
+      >
+        <Checkbox
+          id={fieldId}
+          disabled={disabled}
+          checked={Boolean(value)}
+          onCheckedChange={(checked) => onChange(Boolean(checked))}
+        />
         {label}
       </label>
     );
@@ -545,9 +707,11 @@ function CategoryField({
   if (field.field_type === "enum") {
     return (
       <div>
-        <Label>{label}</Label>
+        <Label htmlFor={fieldId}>{label}</Label>
         <select
-          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+          id={fieldId}
+          disabled={disabled}
+          className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -564,13 +728,20 @@ function CategoryField({
 
   if (field.field_type === "multi") {
     const selected: string[] = Array.isArray(value) ? (value as string[]) : [];
+    const groupLabelId = `${fieldId}-label`;
     return (
       <div>
-        <Label>{label}</Label>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <Label id={groupLabelId}>{label}</Label>
+        <div role="group" aria-labelledby={groupLabelId} className="mt-2 flex flex-wrap gap-2">
           {options.map((o) => (
-            <label key={o} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-1.5 text-sm">
+            <label
+              key={o}
+              className={`flex items-center gap-2 rounded-xl border border-border/60 px-3 py-1.5 text-sm ${
+                disabled ? "cursor-not-allowed opacity-50" : ""
+              }`}
+            >
               <Checkbox
+                disabled={disabled}
                 checked={selected.includes(o)}
                 onCheckedChange={(checked) => onChange(checked ? [...selected, o] : selected.filter((s) => s !== o))}
               />
@@ -584,8 +755,10 @@ function CategoryField({
 
   return (
     <div>
-      <Label>{label}</Label>
+      <Label htmlFor={fieldId}>{label}</Label>
       <Input
+        id={fieldId}
+        disabled={disabled}
         inputMode={field.field_type === "number" ? "numeric" : "text"}
         value={(value as string) ?? ""}
         onChange={(e) => onChange(field.field_type === "number" ? Number(e.target.value) : e.target.value)}

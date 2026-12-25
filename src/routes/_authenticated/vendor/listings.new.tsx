@@ -374,7 +374,13 @@ function NewListing() {
         />
 
         <div>
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">
+            Description{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only">(required)</span>
+          </Label>
           <Textarea
             id="description"
             required
@@ -385,8 +391,19 @@ function NewListing() {
         </div>
 
         <div>
-          <Label>Event types</Label>
-          <div className="mt-2 flex flex-wrap gap-3">
+          <Label id="event-types-label">
+            Event types{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only">(required)</span>
+          </Label>
+          <div
+            role="group"
+            aria-labelledby="event-types-label"
+            aria-required="true"
+            className="mt-2 flex flex-wrap gap-3"
+          >
             {(options?.eventTypes ?? []).map((et: any) => (
               <label key={et.id} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-2 text-sm">
                 <Checkbox
@@ -447,11 +464,12 @@ function CategoryField({
 }) {
   const options: string[] = Array.isArray(field.options) ? field.options : [];
   const label = field.unit ? `${field.label} (${field.unit})` : field.label;
+  const fieldId = `attr-${String(field.key)}`;
 
   if (field.field_type === "bool") {
     return (
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={Boolean(value)} onCheckedChange={(checked) => onChange(Boolean(checked))} />
+      <label htmlFor={fieldId} className="flex items-center gap-2 text-sm">
+        <Checkbox id={fieldId} checked={Boolean(value)} onCheckedChange={(checked) => onChange(Boolean(checked))} />
         {label}
       </label>
     );
@@ -460,8 +478,9 @@ function CategoryField({
   if (field.field_type === "enum") {
     return (
       <div>
-        <Label>{label}</Label>
+        <Label htmlFor={fieldId}>{label}</Label>
         <select
+          id={fieldId}
           className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -479,10 +498,11 @@ function CategoryField({
 
   if (field.field_type === "multi") {
     const selected: string[] = Array.isArray(value) ? (value as string[]) : [];
+    const groupLabelId = `${fieldId}-label`;
     return (
       <div>
-        <Label>{label}</Label>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <Label id={groupLabelId}>{label}</Label>
+        <div role="group" aria-labelledby={groupLabelId} className="mt-2 flex flex-wrap gap-2">
           {options.map((o) => (
             <label key={o} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-1.5 text-sm">
               <Checkbox
@@ -501,8 +521,9 @@ function CategoryField({
 
   return (
     <div>
-      <Label>{label}</Label>
+      <Label htmlFor={fieldId}>{label}</Label>
       <Input
+        id={fieldId}
         inputMode={field.field_type === "number" ? "numeric" : "text"}
         value={(value as string) ?? ""}
         onChange={(e) => onChange(field.field_type === "number" ? Number(e.target.value) : e.target.value)}

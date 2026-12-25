@@ -26,6 +26,11 @@ import {
   type TierLike,
 } from "@/lib/pricing";
 import { SubmissionConfirmationModal } from "@/components/SubmissionConfirmationModal";
+import {
+  VENDOR_PENDING_APPROVAL_LABEL,
+  VENDOR_REAPPROVAL_PENDING_LABEL,
+  VendorStatusBadge,
+} from "@/components/VendorStatusBadge";
 
 export type LiveListingItem = {
   id: string;
@@ -200,9 +205,7 @@ export const PackageForm: React.FC<PackageFormProps> = ({
         </Link>
 
         {isEdit && currentStatus && (
-          <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Status: {currentStatus}
-          </span>
+          <VendorStatusBadge status={currentStatus} lastEditedAt={lastEditedAt} />
         )}
       </div>
 
@@ -244,8 +247,8 @@ export const PackageForm: React.FC<PackageFormProps> = ({
           <div>
             <span className="font-bold block">Review Policy Note</span>
             <p className="mt-0.5 text-muted-foreground">
-              Any updates to an active live package will return it to moderation review (&apos;pending&apos;)
-              before republishing.
+              Any updates to a live package will move it to {VENDOR_REAPPROVAL_PENDING_LABEL} before
+              republishing.
             </p>
           </div>
         </div>
@@ -587,7 +590,17 @@ export const PackageForm: React.FC<PackageFormProps> = ({
               },
               {
                 label: "Moderation Status",
-                value: isEdit ? "Returns to Pending Review upon edit" : "Queued for Admin Approval",
+                value: !isEdit
+                  ? VENDOR_PENDING_APPROVAL_LABEL
+                  : currentStatus === "live"
+                    ? `Moves to ${VENDOR_REAPPROVAL_PENDING_LABEL} upon edit`
+                    : currentStatus === "pending"
+                      ? `Stays in ${VENDOR_PENDING_APPROVAL_LABEL} upon edit`
+                      : currentStatus === "rejected"
+                        ? `Resubmitted for ${VENDOR_PENDING_APPROVAL_LABEL}`
+                        : currentStatus === "paused"
+                          ? "Saved, package stays paused"
+                          : `Returns to ${VENDOR_REAPPROVAL_PENDING_LABEL} upon edit`,
               },
             ],
           }}
