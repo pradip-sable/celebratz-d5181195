@@ -165,9 +165,7 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
   const [eventDate, setEventDate] = useState<string>("");
   const [guestCount, setGuestCount] = useState<number | "">("");
   const [preferredVisitDate, setPreferredVisitDate] = useState<string>("");
-  const [preferredVisitTimeSlot, setPreferredVisitTimeSlot] = useState<string>(
-    "04:00 PM - 06:00 PM (Evening Slot)",
-  );
+  const [preferredVisitTimeSlot, setPreferredVisitTimeSlot] = useState<string>("16:00");
   const [message, setMessage] = useState<string>("");
   const [showPackagePicker, setShowPackagePicker] = useState<boolean>(true);
   const [expandedPackageId, setExpandedPackageId] = useState<string | null>(null);
@@ -1117,19 +1115,19 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
                     onChange={(e) => setPreferredVisitTimeSlot(e.target.value)}
                     className="w-full bg-muted/40 border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:border-primary outline-hidden cursor-pointer"
                   >
-                    <option value="10:00 AM - 12:00 PM (Morning Slot)">
+                    <option value="10:00">
                       ☀️ Morning Slot (10:00 AM - 12:00 PM)
                     </option>
-                    <option value="12:00 PM - 02:00 PM (Early Afternoon)">
+                    <option value="12:00">
                       🌤️ Early Afternoon (12:00 PM - 02:00 PM)
                     </option>
-                    <option value="02:00 PM - 04:00 PM (Late Afternoon)">
+                    <option value="14:00">
                       ⛅ Late Afternoon (02:00 PM - 04:00 PM)
                     </option>
-                    <option value="04:00 PM - 06:00 PM (Evening Slot)">
+                    <option value="16:00">
                       🌇 Evening Slot (04:00 PM - 06:00 PM)
                     </option>
-                    <option value="06:00 PM - 08:00 PM (Night Slot)">
+                    <option value="18:00">
                       🌙 Night Slot (06:00 PM - 08:00 PM)
                     </option>
                   </select>
@@ -1300,10 +1298,9 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
                 />
                 <span className="text-[11px] text-foreground leading-snug font-medium">
                   I agree that my name and contact number
-                  {phonePrimary.trim() ? ` (+91 ${phonePrimary.trim()})` : ""} will be shared
-                  directly with{" "}
-                  <span className="font-bold text-foreground">{targetVendorName}</span> so they can
-                  contact me about this event request.
+                  {phonePrimary.trim() ? ` (+91 ${phonePrimary.trim()})` : ""} will be shared with{" "}
+                  <span className="font-bold text-foreground">{targetVendorName}</span> if they
+                  accept this request, so they can contact me about it.
                 </span>
               </label>
             </div>
@@ -1333,7 +1330,7 @@ export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
               </button>
               {!consentGiven && !isSubmitting && (
                 <p className="text-[11px] text-muted-foreground text-center">
-                  Tick the consent box above to share your contact number and send this request.
+                  Tick the consent box above to send this request.
                 </p>
               )}
             </div>

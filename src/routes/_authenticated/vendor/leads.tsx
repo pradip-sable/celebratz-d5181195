@@ -30,6 +30,7 @@ import {
   Layers,
   Gift,
   Check,
+  Lock,
 } from "lucide-react";
 
 type VendorLeadsData = Awaited<ReturnType<typeof getVendorLeads>>;
@@ -501,11 +502,18 @@ function VendorLeadCard({
           </span>
         )}
         {lead.guest_count && <span>Estimated Guests: ~{lead.guest_count}</span>}
-        {lead.phone_snapshot && (
+        {!lead.phone_hidden && lead.phone_snapshot ? (
           <a href={`tel:${lead.phone_snapshot}`} className="flex items-center gap-2 text-primary font-medium hover:underline">
             <Phone className="h-4 w-4 shrink-0" /> {lead.phone_snapshot}
           </a>
-        )}
+        ) : lead.phone_hidden ? (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {lead.status === "new" ? "Phone shared when you accept" : "Phone not shared"}
+            </span>
+          </span>
+        ) : null}
       </div>
 
       {lead.message && (

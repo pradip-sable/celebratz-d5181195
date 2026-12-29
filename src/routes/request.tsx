@@ -78,11 +78,13 @@ function RequestPage() {
         .eq("id", data.session.user.id)
         .maybeSingle();
       if (!active || !profile) return;
+      const cleanedDigits = profile.phone ? profile.phone.replace(/\D/g, "").slice(-10) : "";
+      const prefillPhone = cleanedDigits.length === 10 ? cleanedDigits : "";
       setForm((f) => ({
         ...f,
         customerName: f.customerName || profile.full_name || "",
-        customerPhone: f.customerPhone || profile.phone || "",
-        customerPhoneConfirm: f.customerPhoneConfirm || profile.phone || "",
+        customerPhone: f.customerPhone || prefillPhone,
+        customerPhoneConfirm: f.customerPhoneConfirm || prefillPhone,
       }));
     });
     return () => {
@@ -124,6 +126,10 @@ function RequestPage() {
 
     if (!listingId && !packageId) {
       setError("Nothing selected to request.");
+      return;
+    }
+    if (form.customerPhone.length !== 10) {
+      setError("Please enter a valid 10-digit mobile number.");
       return;
     }
     if (form.customerPhone !== form.customerPhoneConfirm) {
@@ -420,13 +426,23 @@ function RequestPage() {
         <div>
           <label className="mb-1.5 block text-sm font-medium">Phone number</label>
           <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
-            <Phone className="h-4 w-4 text-muted-foreground" />
+            <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="text-xs font-bold text-muted-foreground shrink-0">+91</span>
             <input
               required
               type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              pattern="[0-9]*"
+              maxLength={10}
               value={form.customerPhone}
-              onChange={(e) => setForm((f) => ({ ...f, customerPhone: e.target.value }))}
-              placeholder="+91 98765 43210"
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  customerPhone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                }))
+              }
+              placeholder="9823045678"
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -435,13 +451,23 @@ function RequestPage() {
         <div>
           <label className="mb-1.5 block text-sm font-medium">Confirm phone number</label>
           <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
-            <Phone className="h-4 w-4 text-muted-foreground" />
+            <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="text-xs font-bold text-muted-foreground shrink-0">+91</span>
             <input
               required
               type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              pattern="[0-9]*"
+              maxLength={10}
               value={form.customerPhoneConfirm}
-              onChange={(e) => setForm((f) => ({ ...f, customerPhoneConfirm: e.target.value }))}
-              placeholder="Type phone number again"
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  customerPhoneConfirm: e.target.value.replace(/\D/g, "").slice(0, 10),
+                }))
+              }
+              placeholder="Type 10-digit number again"
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -469,7 +495,7 @@ function RequestPage() {
             className="mt-0.5 h-4 w-4"
           />
           <span>
-            I agree that my name and phone number will be shared with the vendor so they can contact me about this request.
+            I agree that my name and phone number will be shared with the vendor if they accept this request, so they can contact me about it.
           </span>
         </label>
 

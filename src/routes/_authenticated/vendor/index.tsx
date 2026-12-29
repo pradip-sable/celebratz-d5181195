@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Store, Inbox, Clock, Package } from "lucide-react";
+import { Loader2, Store, Inbox, Clock, Package, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/vendor/")({
   component: VendorHome,
@@ -171,8 +171,16 @@ function VendorHome() {
                         <span className="text-muted-foreground">
                           &bull; {lead.event_type ? lead.event_type : String(lead.kind).replace("_", " ")}
                           {lead.event_date ? ` (${lead.event_date})` : ""}
-                          {lead.phone_snapshot ? ` • ${lead.phone_snapshot}` : ""}
+                          {!lead.phone_hidden && lead.phone_snapshot ? ` • ${lead.phone_snapshot}` : ""}
                         </span>
+                        {lead.phone_hidden && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>
+                              {lead.status === "new" ? "Phone shared when you accept" : "Phone not shared"}
+                            </span>
+                          </span>
+                        )}
                         <span className="text-foreground font-semibold">&rarr; {targetTitle}</span>
                         {lead.tier?.name && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-subtle text-primary border border-primary/30">
