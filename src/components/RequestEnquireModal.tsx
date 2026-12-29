@@ -32,6 +32,15 @@ import { getPackagesForListing } from "@/lib/packages.functions";
 import { computePackagePrice, formatInr, unitLabel } from "@/lib/pricing";
 import { useModalScrollLock, forceUnlockBodyScroll } from "@/hooks/useModalScrollLock";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  EVENT_TYPES,
+  EVENT_TYPE_MAP,
+  type EventTypeOption,
+  type RequestSchemaEventType,
+} from "@/constants/event-types";
+
+export { EVENT_TYPE_MAP };
+export type { EventTypeOption, RequestSchemaEventType };
 
 export interface RequestEnquireModalProps {
   isOpen: boolean;
@@ -88,34 +97,6 @@ export interface RequestEnquireModalProps {
   prefillPackageId?: string | null;
   onSuccess?: () => void;
 }
-
-const EVENT_TYPES = [
-  "Wedding",
-  "Reception",
-  "Birthday",
-  "Engagement",
-  "Naming Ceremony",
-  "Corporate Event",
-] as const;
-
-export type EventTypeOption = (typeof EVENT_TYPES)[number];
-
-export type RequestSchemaEventType =
-  | "Wedding"
-  | "Reception"
-  | "Birthday"
-  | "Engagement"
-  | "Naming Ceremony"
-  | "Corporate";
-
-export const EVENT_TYPE_MAP: Record<EventTypeOption, RequestSchemaEventType> = {
-  "Wedding": "Wedding",
-  "Reception": "Reception",
-  "Birthday": "Birthday",
-  "Engagement": "Engagement",
-  "Naming Ceremony": "Naming Ceremony",
-  "Corporate Event": "Corporate",
-};
 
 export const RequestEnquireModal: React.FC<RequestEnquireModalProps> = ({
   isOpen,

@@ -891,34 +891,43 @@ function AdminPanel() {
                     <Eye className="mr-1.5 h-3.5 w-3.5" />
                     Review details
                   </Button>
+                  {(l.status === "live" || Boolean(l.is_featured)) && (
+                    <button
+                      type="button"
+                      disabled={featuredMutation.isPending}
+                      onClick={() =>
+                        featuredMutation.mutate({
+                          listingId: l.id,
+                          isFeatured: l.status === "live" ? !l.is_featured : false,
+                        })
+                      }
+                      className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer border flex items-center gap-1 ${
+                        l.is_featured
+                          ? "bg-accent text-accent-foreground border-accent shadow-xs"
+                          : "bg-muted/60 text-muted-foreground border-border hover:bg-muted"
+                      }`}
+                      title={
+                        l.status !== "live"
+                          ? "Remove featured status from this non-live listing"
+                          : l.is_featured
+                            ? "Featured on home"
+                            : "Set as featured on home"
+                      }
+                    >
+                      <Star className={`h-3 w-3 ${l.is_featured ? "fill-current" : ""}`} />
+                      {l.is_featured ? "Featured" : "Set Featured"}
+                    </button>
+                  )}
                   {l.status === "live" && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={featuredMutation.isPending}
-                        onClick={() =>
-                          featuredMutation.mutate({ listingId: l.id, isFeatured: !l.is_featured })
-                        }
-                        className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer border flex items-center gap-1 ${
-                          l.is_featured
-                            ? "bg-accent text-accent-foreground border-accent shadow-xs"
-                            : "bg-muted/60 text-muted-foreground border-border hover:bg-muted"
-                        }`}
-                        title={l.is_featured ? "Featured on home" : "Set as featured on home"}
-                      >
-                        <Star className={`h-3 w-3 ${l.is_featured ? "fill-current" : ""}`} />
-                        {l.is_featured ? "Featured" : "Set Featured"}
-                      </button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-xl"
-                        disabled={listingMutation.isPending}
-                        onClick={() => listingMutation.mutate({ listingId: l.id, status: "paused" })}
-                      >
-                        Pause
-                      </Button>
-                    </>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-xl"
+                      disabled={listingMutation.isPending}
+                      onClick={() => listingMutation.mutate({ listingId: l.id, status: "paused" })}
+                    >
+                      Pause
+                    </Button>
                   )}
                 </div>
               </Card>

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getRequestTarget, submitRequest, submitRequestAsUser } from "@/lib/requests.functions";
 import { Button } from "@/components/ui/button";
 import { computePackagePrice, formatInr, unitLabel } from "@/lib/pricing";
+import { EVENT_TYPES, EVENT_TYPE_MAP, type EventTypeOption } from "@/constants/event-types";
 
 const requestSchema = z.object({
   listing: z.string().optional(),
@@ -39,6 +40,7 @@ function RequestPage() {
   const didAutoSelectSingleTierRef = useRef(false);
   const [form, setForm] = useState({
     kind: search.kind ?? "booking_request",
+    eventType: "Wedding" as EventTypeOption,
     eventDate: "",
     visitDate: "",
     visitTime: "",
@@ -145,6 +147,7 @@ function RequestPage() {
           packageId: packageId || undefined,
           selectedTierId: listingId && selectedTierId ? selectedTierId : undefined,
           kind: form.kind as "booking_request" | "enquiry",
+          eventType: EVENT_TYPE_MAP[form.eventType],
           eventDate: form.eventDate,
           visitDate: form.kind === "booking_request" && form.visitDate ? form.visitDate : undefined,
           visitTime: form.kind === "booking_request" && form.visitTime ? form.visitTime : undefined,
@@ -316,6 +319,29 @@ function RequestPage() {
             </div>
           </div>
         )}
+
+        <div>
+          <label htmlFor="event-type" className="mb-1.5 block text-sm font-medium">
+            Celebration type{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+            <span className="sr-only">(required)</span>
+          </label>
+          <select
+            id="event-type"
+            required
+            value={form.eventType}
+            onChange={(e) => setForm((f) => ({ ...f, eventType: e.target.value as EventTypeOption }))}
+            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none"
+          >
+            {EVENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div>
           <label className="mb-1.5 block text-sm font-medium">Event date</label>

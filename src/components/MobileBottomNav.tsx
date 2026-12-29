@@ -45,13 +45,14 @@ export function MobileBottomNav() {
     enabled: Boolean(userId),
   });
 
+  const roleResolved = Boolean(userId && roleData !== undefined);
   const userRole = roleData ?? "customer";
 
   // Pending Customer Requests Badge (status === "new")
   const { data: myRequestsData } = useQuery({
     queryKey: ["my-requests"],
     queryFn: () => fetchMyRequests(),
-    enabled: Boolean(userId && userRole === "customer"),
+    enabled: roleResolved && roleData === "customer",
     staleTime: 30_000,
     retry: false,
   });
@@ -60,7 +61,7 @@ export function MobileBottomNav() {
   const { data: vendorLeadsData } = useQuery({
     queryKey: ["vendor-leads"],
     queryFn: () => fetchVendorLeads(),
-    enabled: Boolean(userId && userRole === "vendor"),
+    enabled: roleResolved && roleData === "vendor",
     staleTime: 30_000,
     retry: false,
   });
@@ -69,7 +70,7 @@ export function MobileBottomNav() {
   const { data: wishlistData } = useQuery({
     queryKey: ["wishlist"],
     queryFn: () => fetchWishlist(),
-    enabled: Boolean(userId && userRole !== "vendor"),
+    enabled: roleResolved && roleData !== "vendor",
     staleTime: 30_000,
     retry: false,
   });
