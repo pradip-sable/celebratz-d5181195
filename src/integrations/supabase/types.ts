@@ -1074,6 +1074,13 @@ export type Database = {
     }
     Functions: {
       consume_edit_slot: { Args: { _id: string; _kind: string }; Returns: Json }
+      get_request_phone_snapshots: {
+        Args: { _request_ids: string[] }
+        Returns: {
+          phone_snapshot: string
+          request_id: string
+        }[]
+      }
       get_vendor_contact_for_request: {
         Args: { _request_id: string }
         Returns: {

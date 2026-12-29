@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getRequestPhoneMap } from "@/lib/request-phone.server";
 
 async function assertAdmin(context: { supabase: any; userId: string }) {
   const { data, error } = await context.supabase.rpc("has_role", {
@@ -28,7 +29,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false }),
         context.supabase
           .from("requests")
-          .select("id, kind, status, event_date, created_at, phone_snapshot, listing:listings(title), package:packages(name), tier:listing_tiers(name)")
+          .select("id, kind, status, event_date, created_at, listing:listings(title), package:packages(name), tier:listing_tiers(name)")
           .order("created_at", { ascending: false })
           .limit(50),
         context.supabase
@@ -53,11 +54,16 @@ export const getAdminOverview = createServerFn({ method: "GET" })
           .limit(50),
       ]);
     if (recentlyEditedError) throw recentlyEditedError;
+    const requestRows = requests ?? [];
+    const phoneById = await getRequestPhoneMap(context.supabase, requestRows.map((request) => request.id));
 
     return {
       vendors: vendors ?? [],
       listings: listings ?? [],
-      requests: requests ?? [],
+      requests: requestRows.map((request) => ({
+        ...request,
+        phone_snapshot: phoneById[request.id] ?? null,
+      })),
       reviews: reviews ?? [],
       categories: categories ?? [],
       recentlyEdited: recentlyEdited ?? [],

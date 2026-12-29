@@ -14,22 +14,38 @@ mock.module("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseA
 
 const { updateListing, updateListingStatus, getVendorLeads } = await import("./vendor.functions.ts");
 
-test("vendor leads use guest_name only for guests and retain account profile names", async () => {
+test("vendor leads hide new-request phones and reveal accepted-request phones", async () => {
+  const selectCalls = [];
   const supabase = {
     from(table) {
       const data = table === "vendors" ? { id: "vendor-id" }
         : table === "profiles" ? [{ id: "customer-id", full_name: "Account Name" }]
         : [
-          { customer_id: null, guest_name: "Typed Guest Name", tier: null, package: null },
-          { customer_id: "customer-id", guest_name: "Not The Account Name", tier: null, package: null },
+          { id: "new-request", status: "new", customer_id: null, guest_name: "Typed Guest Name", tier: null, package: null },
+          { id: "accepted-request", status: "accepted", customer_id: "customer-id", guest_name: "Not The Account Name", tier: null, package: null },
         ];
       const query = { then: (resolve, reject) => Promise.resolve({ data, error: null }).then(resolve, reject) };
-      for (const method of ["select", "eq", "in", "order", "maybeSingle"]) query[method] = () => query;
+      for (const method of ["select", "eq", "in", "order", "maybeSingle"]) {
+        query[method] = (...args) => {
+          if (method === "select") selectCalls.push(args[0]);
+          return query;
+        };
+      }
       return query;
+    },
+    rpc: async (name) => {
+      expect(name).toBe("get_request_phone_snapshots");
+      return { data: [{ request_id: "accepted-request", phone_snapshot: "9876543210" }], error: null };
     },
   };
   const result = await getVendorLeads({ context: { supabase, userId: "vendor-user" } });
   expect(result.leads.map((lead) => lead.customer_name)).toEqual(["Typed Guest Name", "Account Name"]);
+  expect(result.leads[0]).toMatchObject({ phone_snapshot: null, phone_hidden: true });
+  expect(result.leads[1]).toMatchObject({ phone_snapshot: "9876543210", phone_hidden: false });
+  const requestSelect = selectCalls.find((value) => value.includes("request_messages"));
+  expect(requestSelect).toBeDefined();
+  expect(requestSelect).not.toContain("phone_snapshot");
+  expect(requestSelect).not.toContain("*");
 });
 
 const LISTING_ID = "b0000000-0000-0000-0000-000000000099";

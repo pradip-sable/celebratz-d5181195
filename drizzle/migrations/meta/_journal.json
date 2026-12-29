@@ -134,6 +134,13 @@
       "when": 1798557611252,
       "tag": "0018_guest_request_phone_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798559785609,
+      "tag": "0019_protect_request_phone_snapshots",
+      "breakpoints": true
     }
   ]
 }

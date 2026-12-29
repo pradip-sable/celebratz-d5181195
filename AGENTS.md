@@ -47,6 +47,7 @@ session:
 - Public detail availability uses inclusive UTC dates through the end of month +12 and per-listing limits above the bounded date count, so future bookings are not omitted.
 - Platform edit restrictions use authenticated settings reads and admin-only writes in `settings.functions.ts`; `consume_edit_slot` remains the owner-checked timestamp authority even when restrictions are disabled.
 - Guest requests use the validated `submit_guest_request` RPC, with per-phone transaction locking and limit constants; never replace it with an anonymous table insert, which cannot pass request RLS.
+- Request phone snapshots are excluded from authenticated table reads; use `get_request_phone_snapshots()` for accepted vendors, the owning customer, or admins so direct API reads cannot bypass the gate.
 
 ### Design system — use existing tokens, don't hardcode
 Colors are semantic CSS variables in the global stylesheet (`bg-primary`,

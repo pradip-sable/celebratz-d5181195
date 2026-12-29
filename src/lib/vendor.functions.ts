@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computePackagePrice, effectiveListingPrice } from "@/lib/pricing";
+import { getRequestPhoneMap } from "@/lib/request-phone.server";
 
 type LeadTier = {
   id: string;
@@ -407,14 +408,16 @@ export const getVendorLeads = createServerFn({ method: "GET" })
     const { data: leads, error } = await context.supabase
       .from("requests")
       .select(
-        "*, listing:listings(id, title, slug), package:packages(id, name, discount_type, discount_value, package_listings(listing:listings(id, title, price_from, price_unit, categories(name, slug), listing_tiers(id, name, price, is_active)))), tier:listing_tiers(id, name, description, price, features), request_messages(id, sender_id, body, created_at)"
+        `id, listing_id, customer_id, vendor_id, kind, event_date, visit_date, visit_time, message, guest_count, status, consent_at, created_at, updated_at, package_id, selected_tier_id, event_type, guest_name, listing:listings(id, title, slug), package:packages(id, name, discount_type, discount_value, package_listings(listing:listings(id, title, price_from, price_unit, categories(name, slug), listing_tiers(id, name, price, is_active)))), tier:listing_tiers(id, name, description, price, features), request_messages(id, sender_id, body, created_at)`
       )
       .eq("vendor_id", vendor.id)
       .order("created_at", { ascending: false })
       .order("created_at", { foreignTable: "request_messages", ascending: true });
     if (error) throw error;
+    const leadRows = leads ?? [];
+    const phoneById = await getRequestPhoneMap(context.supabase, leadRows.map((lead) => lead.id));
 
-    const customerIds = [...new Set((leads ?? []).map((l) => l.customer_id).filter(Boolean))] as string[];
+    const customerIds = [...new Set(leadRows.map((l) => l.customer_id).filter(Boolean))] as string[];
     let nameById: Record<string, string | null> = {};
     if (customerIds.length) {
       const { data: profiles } = await context.supabase
@@ -426,7 +429,7 @@ export const getVendorLeads = createServerFn({ method: "GET" })
 
     return {
       vendor,
-      leads: (leads ?? []).map((l) => {
+      leads: leadRows.map((l) => {
         const tier: LeadTier | null = l.tier
           ? {
               id: l.tier.id,
@@ -464,6 +467,8 @@ export const getVendorLeads = createServerFn({ method: "GET" })
 
         return {
           ...l,
+          phone_snapshot: phoneById[l.id] ?? null,
+          phone_hidden: l.status !== "accepted",
           tier,
           package_summary,
           customer_name: l.customer_id ? nameById[l.customer_id] ?? null : l.guest_name,

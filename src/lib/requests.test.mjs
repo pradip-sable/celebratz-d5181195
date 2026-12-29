@@ -15,6 +15,7 @@ mock.module("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseA
 let guestClient;
 mock.module("@supabase/supabase-js", () => ({ createClient: () => guestClient }));
 const { submitRequestAsUser, submitRequest } = await import("./requests.functions.ts");
+const { getMyRequests } = await import("./dashboard.functions.ts");
 
 const guestInput = {
   listingId: "b0000000-0000-0000-0000-000000000001",
@@ -48,6 +49,35 @@ test("guest phone confirmation mismatch prevents any RPC", async () => {
 test("guest validation errors propagate without reporting success", async () => {
   guestClient = { rpc: async () => ({ error: new Error("Guest name is required") }) };
   await expect(submitRequest({ data: guestInput })).rejects.toThrow("Guest name is required");
+});
+
+test("customer request reads exclude the protected column and use the authorized phone lookup", async () => {
+  const selectCalls = [];
+  const rpcCalls = [];
+  const request = { id: "request-id", customer_id: "customer-id", status: "new" };
+  const supabase = {
+    from(table) {
+      expect(table).toBe("requests");
+      const query = { then: (resolve, reject) => Promise.resolve({ data: [request], error: null }).then(resolve, reject) };
+      for (const method of ["select", "eq", "order"]) {
+        query[method] = (...args) => {
+          if (method === "select") selectCalls.push(args[0]);
+          return query;
+        };
+      }
+      return query;
+    },
+    rpc: async (...args) => {
+      rpcCalls.push(args);
+      return { data: [{ request_id: "request-id", phone_snapshot: "9876543210" }], error: null };
+    },
+  };
+  const result = await getMyRequests({ context: { supabase, userId: "customer-id" } });
+  expect(selectCalls).toHaveLength(1);
+  expect(selectCalls[0]).not.toContain("phone_snapshot");
+  expect(selectCalls[0]).not.toContain("*");
+  expect(rpcCalls).toEqual([["get_request_phone_snapshots", { _request_ids: ["request-id"] }]]);
+  expect(result[0].phone_snapshot).toBe("9876543210");
 });
 
 // Opt-in real anonymous API checks. Seed the isolated histories described below
@@ -175,6 +205,7 @@ for (const [name, profile, expected] of [
     expect(updates).toEqual(expected ? [expected] : []);
     expect(inserts).toHaveLength(1);
     expect(inserts[0].customer_id).toBe("customer-id");
+    expect(inserts[0].phone_snapshot).toBe("9876543210");
     expect(result).toEqual({ ok: true });
   });
 }

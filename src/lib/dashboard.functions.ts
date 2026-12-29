@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getRequestPhoneMap } from "@/lib/request-phone.server";
 
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -20,7 +21,7 @@ export const getMyRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("requests")
       .select(`
-        *,
+        id, listing_id, customer_id, vendor_id, kind, event_date, visit_date, visit_time, message, guest_count, status, consent_at, created_at, updated_at, package_id, selected_tier_id, event_type, guest_name,
         listing:listings(id, title, slug, category:categories(name), listing_media(storage_path, position)),
         package:packages(name, slug),
         tier:listing_tiers(name),
@@ -31,7 +32,12 @@ export const getMyRequests = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .order("created_at", { foreignTable: "request_messages", ascending: true });
     if (error) throw error;
-    return data ?? [];
+    const requestRows = data ?? [];
+    const phoneById = await getRequestPhoneMap(context.supabase, requestRows.map((request) => request.id));
+    return requestRows.map((request) => ({
+      ...request,
+      phone_snapshot: phoneById[request.id] ?? null,
+    }));
   });
 
 export const getVendorContactForRequest = createServerFn({ method: "GET" })
@@ -73,7 +79,7 @@ export const getVendorDashboard = createServerFn({ method: "GET" })
     const { data: leads, error: leadsError } = await context.supabase
       .from("requests")
       .select(`
-        *,
+        id, listing_id, customer_id, vendor_id, kind, event_date, visit_date, visit_time, message, guest_count, status, consent_at, created_at, updated_at, package_id, selected_tier_id, event_type, guest_name,
         listing:listings(id, title, slug),
         package:packages(name),
         tier:listing_tiers(name),
@@ -84,8 +90,18 @@ export const getVendorDashboard = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .order("created_at", { foreignTable: "request_messages", ascending: true });
     if (leadsError) throw leadsError;
+    const leadRows = leads ?? [];
+    const phoneById = await getRequestPhoneMap(context.supabase, leadRows.map((lead) => lead.id));
 
-    return { vendor, listings: listings ?? [], leads: leads ?? [] };
+    return {
+      vendor,
+      listings: listings ?? [],
+      leads: leadRows.map((lead) => ({
+        ...lead,
+        phone_snapshot: phoneById[lead.id] ?? null,
+        phone_hidden: lead.status !== "accepted",
+      })),
+    };
   });
 
 export const updateRequestStatus = createServerFn({ method: "POST" })
