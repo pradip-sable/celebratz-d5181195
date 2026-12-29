@@ -724,6 +724,7 @@ export type Database = {
           event_date: string | null
           event_type: string | null
           guest_count: number | null
+          guest_name: string | null
           id: string
           kind: Database["public"]["Enums"]["request_kind"]
           listing_id: string | null
@@ -745,6 +746,7 @@ export type Database = {
           event_date?: string | null
           event_type?: string | null
           guest_count?: number | null
+          guest_name?: string | null
           id?: string
           kind: Database["public"]["Enums"]["request_kind"]
           listing_id?: string | null
@@ -765,6 +767,7 @@ export type Database = {
           event_date?: string | null
           event_type?: string | null
           guest_count?: number | null
+          guest_name?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["request_kind"]
           listing_id?: string | null
@@ -1094,6 +1097,7 @@ export type Database = {
         Args: { _listing_id: string; _media: Json }
         Returns: undefined
       }
+      submit_guest_request: { Args: { _request: Json }; Returns: Json }
       update_listing_rating: {
         Args: { _listing_id: string }
         Returns: undefined

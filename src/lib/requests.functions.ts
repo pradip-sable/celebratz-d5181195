@@ -150,9 +150,22 @@ export const submitRequest = createServerFn({ method: "POST" })
     }
 
     const supabase = publicClient();
-    const target = await resolveTarget(supabase, data);
-
-    const { error } = await supabase.from("requests").insert(buildRow(data, target, null));
+    const { error } = await supabase.rpc("submit_guest_request", {
+      _request: {
+        listing_id: data.listingId ?? null,
+        package_id: data.packageId ?? null,
+        selected_tier_id: data.selectedTierId ?? null,
+        guest_name: data.customerName,
+        phone_snapshot: data.customerPhone,
+        kind: data.kind,
+        event_type: data.eventType ?? null,
+        event_date: data.eventDate,
+        visit_date: data.visitDate || null,
+        visit_time: data.visitTime || null,
+        message: data.message || null,
+        guest_count: data.guestCount ?? null,
+      },
+    });
     if (error) throw error;
     return { ok: true };
   });

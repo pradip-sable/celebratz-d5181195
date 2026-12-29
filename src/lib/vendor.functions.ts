@@ -466,7 +466,7 @@ export const getVendorLeads = createServerFn({ method: "GET" })
           ...l,
           tier,
           package_summary,
-          customer_name: l.customer_id ? nameById[l.customer_id] ?? null : null,
+          customer_name: l.customer_id ? nameById[l.customer_id] ?? null : l.guest_name,
         };
       }),
     };

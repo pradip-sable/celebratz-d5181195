@@ -12,7 +12,25 @@ mock.module("@tanstack/react-start", () => ({
 }));
 mock.module("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-const { updateListing, updateListingStatus } = await import("./vendor.functions.ts");
+const { updateListing, updateListingStatus, getVendorLeads } = await import("./vendor.functions.ts");
+
+test("vendor leads use guest_name only for guests and retain account profile names", async () => {
+  const supabase = {
+    from(table) {
+      const data = table === "vendors" ? { id: "vendor-id" }
+        : table === "profiles" ? [{ id: "customer-id", full_name: "Account Name" }]
+        : [
+          { customer_id: null, guest_name: "Typed Guest Name", tier: null, package: null },
+          { customer_id: "customer-id", guest_name: "Not The Account Name", tier: null, package: null },
+        ];
+      const query = { then: (resolve, reject) => Promise.resolve({ data, error: null }).then(resolve, reject) };
+      for (const method of ["select", "eq", "in", "order", "maybeSingle"]) query[method] = () => query;
+      return query;
+    },
+  };
+  const result = await getVendorLeads({ context: { supabase, userId: "vendor-user" } });
+  expect(result.leads.map((lead) => lead.customer_name)).toEqual(["Typed Guest Name", "Account Name"]);
+});
 
 const LISTING_ID = "b0000000-0000-0000-0000-000000000099";
 const AREA_ID = "a0000000-0000-0000-0000-000000000001";
